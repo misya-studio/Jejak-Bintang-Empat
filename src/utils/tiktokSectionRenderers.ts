@@ -1,5 +1,6 @@
 import { resolveRankCode } from '../components/RankInsignia';
 import { formatRupiah } from '../data/finance';
+import { publicAsset } from './assetPath';
 import {
   SAFE_H,
   SAFE_W,
@@ -15,7 +16,7 @@ import type {
   TikTokStructureData,
 } from './tiktokExportTypes';
 
-const LOGO_SRC = '/assets/aistudio/1797873806202_3cf56fb0.jpg';
+const LOGO_SRC = publicAsset('assets/aistudio/1797873806202_3cf56fb0.jpg');
 let cachedLogo: HTMLImageElement | null = null;
 let logoAttempted = false;
 

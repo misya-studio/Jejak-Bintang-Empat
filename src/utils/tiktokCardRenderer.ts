@@ -1,4 +1,5 @@
 import type { MatraTNI, OpsiKeputusan } from '../types/game';
+import { publicAsset } from './assetPath';
 
 export const TIKTOK_WIDTH = 1080;
 export const TIKTOK_HEIGHT = 1920;
@@ -32,7 +33,7 @@ export interface TikTokCardData {
   includeCommentCta: boolean;
 }
 
-const LOGO_SRC = '/assets/aistudio/1797873806202_3cf56fb0.jpg';
+const LOGO_SRC = publicAsset('assets/aistudio/1797873806202_3cf56fb0.jpg');
 
 let cachedLogo: HTMLImageElement | null = null;
 let logoLoadAttempted = false;

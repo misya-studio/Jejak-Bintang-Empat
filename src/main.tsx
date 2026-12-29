@@ -5,9 +5,13 @@ import './index.css';
 
 if ('serviceWorker' in navigator && typeof window !== 'undefined') {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js', {scope: '/'}).catch(() => {
-      // Service worker registration may be restricted in some preview iframes
-    });
+    const base = import.meta.env.BASE_URL || '/';
+    const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+    navigator.serviceWorker
+      .register(`${normalizedBase}sw.js`, {scope: normalizedBase})
+      .catch(() => {
+        // Service worker registration may be restricted in some preview iframes
+      });
   });
 }
 

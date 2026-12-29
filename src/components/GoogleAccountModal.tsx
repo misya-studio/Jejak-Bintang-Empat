@@ -2,6 +2,7 @@ import { Award, Cloud, LogOut, RotateCcw, Shield, Trophy, User as UserIcon, X } 
 import type { User } from 'firebase/auth';
 import { isAdminUser } from '../lib/adminService';
 import type { CareerArchiveRecord, SavedCareerPayload } from '../lib/careerCloudSync';
+import { publicAsset } from '../utils/assetPath';
 
 export function GoogleLogoIcon({ className = 'w-4 h-4' }: { className?: string }) {
   return (
@@ -74,7 +75,7 @@ export function GoogleAccountModal({
         <div className="flex items-center justify-between gap-4 border-b border-white/10 px-5 py-4">
           <div className="flex items-center gap-2.5">
             <img
-              src="/assets/aistudio/1797873806202_3cf56fb0.jpg"
+              src={publicAsset('assets/aistudio/1797873806202_3cf56fb0.jpg')}
               alt="Logo Jejak Bintang Empat"
               className="w-7 h-7 rounded object-contain bg-[#0e1417] border border-[#c8a24b]/35 shrink-0"
             />
@@ -109,7 +110,7 @@ export function GoogleAccountModal({
             <div className="space-y-4">
               <div className="rounded-md border border-white/10 bg-[#101513] p-4 flex flex-col items-center text-center space-y-3">
                 <img
-                  src="/assets/aistudio/1797873806202_3cf56fb0.jpg"
+                  src={publicAsset('assets/aistudio/1797873806202_3cf56fb0.jpg')}
                   alt="Cover Jejak Bintang Empat"
                   className="w-28 h-28 rounded-lg object-contain bg-[#0e1417] drop-shadow-[0_8px_20px_rgba(0,0,0,0.5)]"
                 />

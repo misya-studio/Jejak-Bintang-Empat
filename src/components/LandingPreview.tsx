@@ -14,6 +14,7 @@ import {
   MATRA_META,
 } from '../data/matraProfile';
 import type { MatraTNI } from '../types/game';
+import { publicAsset } from '../utils/assetPath';
 import { tacticalAudio } from '../utils/audio';
 import { RankInsignia } from './RankInsignia';
 
@@ -39,7 +40,7 @@ interface ForceShowcaseItem {
 export const FORCE_SHOWCASE: Record<MatraTNI, ForceShowcaseItem> = {
   'TNI AD': {
     id: 'TNI AD',
-    image: '/assets/landing/matra_tni_ad.jpg',
+    image: publicAsset('assets/landing/matra_tni_ad.jpg'),
     startRank: 'Letda',
     roleTitle: 'Komandan Peleton Infanteri',
     hookQuote: 'Perbatasan berkabut. Satu perintah salah, nyawa satu peleton taruhannya.',
@@ -85,7 +86,7 @@ export const FORCE_SHOWCASE: Record<MatraTNI, ForceShowcaseItem> = {
   },
   'TNI AL': {
     id: 'TNI AL',
-    image: '/assets/landing/matra_tni_al.jpg',
+    image: publicAsset('assets/landing/matra_tni_al.jpg'),
     startRank: 'Letda',
     roleTitle: 'Perwira Jaga KRI',
     hookQuote: 'Laut Natuna memanas. Radar menangkap kapal asing tanpa identitas.',
@@ -131,7 +132,7 @@ export const FORCE_SHOWCASE: Record<MatraTNI, ForceShowcaseItem> = {
   },
   'TNI AU': {
     id: 'TNI AU',
-    image: '/assets/landing/matra_tni_au.jpg',
+    image: publicAsset('assets/landing/matra_tni_au.jpg'),
     startRank: 'Letda',
     roleTitle: 'Perwira Skadron Tempur',
     hookQuote: 'Langit Nusantara dijaga dalam hitungan detik dari radar hingga kokpit.',
@@ -177,7 +178,7 @@ export const FORCE_SHOWCASE: Record<MatraTNI, ForceShowcaseItem> = {
   },
   Polri: {
     id: 'Polri',
-    image: '/assets/landing/matra_polri.jpg',
+    image: publicAsset('assets/landing/matra_polri.jpg'),
     startRank: 'Ipda',
     roleTitle: 'Kanit Reserse Kriminal',
     hookQuote: 'Hujan malam di ibu kota. Satu kasus viral, tekanan datang dari semua arah.',

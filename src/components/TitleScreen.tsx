@@ -14,6 +14,7 @@ import { normalizeMatra } from '../data/matraProfile';
 import { isAdminUser } from '../lib/adminService';
 import type { CareerArchiveRecord } from '../lib/careerCloudSync';
 import type { MatraTNI, PlayerInitConfig, TurnPayload } from '../types/game';
+import { publicAsset } from '../utils/assetPath';
 import { tacticalAudio } from '../utils/audio';
 import { CareerSetupPage } from './CareerSetupPage';
 import {
@@ -147,7 +148,7 @@ export function TitleScreen({
         >
           <a href="#beranda" className="flex items-center gap-2 min-w-0 shrink">
             <img
-              src="/assets/aistudio/1797873806202_3cf56fb0.jpg"
+              src={publicAsset('assets/aistudio/1797873806202_3cf56fb0.jpg')}
               alt="Logo Jejak Bintang Empat"
               referrerPolicy="no-referrer"
               className="w-8 h-8 rounded-lg object-contain bg-[#0e1417] border border-[#c8a24b]/40 shrink-0"
@@ -252,7 +253,7 @@ export function TitleScreen({
         <section className="relative overflow-hidden border-b border-white/10 bg-[#0b0f0e]">
           {!heroImgFailed ? (
             <img
-              src="/assets/landing/hero_komando.jpg"
+              src={publicAsset('assets/landing/hero_komando.jpg')}
               alt="Empat perwira TNI AD, TNI AL, TNI AU, dan Polri berdiri di helipad komando saat fajar"
               referrerPolicy="no-referrer"
               onError={() => setHeroImgFailed(true)}

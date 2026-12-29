@@ -53,6 +53,7 @@ import { findHonorById, getHonorForMatra, HONORS_CATALOG } from './data/honorsCa
 import { MATRA_META, normalizeMatra } from './data/matraProfile';
 import { computePoliticalNetwork } from './data/politicalNetwork';
 import { getNextPromotionTarget } from './data/promotionRoadmap';
+import { publicAsset } from './utils/assetPath';
 import { isAdminUser } from './lib/adminService';
 import {
   archiveCompletedCareer,
@@ -764,7 +765,7 @@ export default function App() {
               className="flex items-center gap-2 min-w-0 text-left active:opacity-80"
             >
               <img
-                src="/assets/aistudio/1797873806202_3cf56fb0.jpg"
+                src={publicAsset('assets/aistudio/1797873806202_3cf56fb0.jpg')}
                 alt="Jejak Bintang Empat"
                 className="w-7 h-7 rounded-md object-contain bg-[#0e1417] border border-[#c8a24b]/35 shrink-0"
               />
@@ -818,7 +819,7 @@ export default function App() {
             className="inline-flex items-center gap-2 font-display font-bold tracking-wide text-[#f3f4ef] whitespace-nowrap shrink-0 text-base sm:text-xl"
           >
             <img
-              src="/assets/aistudio/1797873806202_3cf56fb0.jpg"
+              src={publicAsset('assets/aistudio/1797873806202_3cf56fb0.jpg')}
               alt="Logo Jejak Bintang Empat"
               className="w-8 h-8 rounded-md object-contain bg-[#0e1417] border border-[#c8a24b]/35 shrink-0"
             />

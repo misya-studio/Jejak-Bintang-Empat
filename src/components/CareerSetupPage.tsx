@@ -23,6 +23,7 @@ import {
   MATRA_META,
   normalizeMatra,
 } from '../data/matraProfile';
+import { publicAsset } from '../utils/assetPath';
 import type { CareerArchiveRecord } from '../lib/careerCloudSync';
 import type { MatraTNI, PlayerInitConfig, TurnPayload } from '../types/game';
 import { tacticalAudio } from '../utils/audio';
@@ -240,7 +241,7 @@ export function CareerSetupPage({
               </p>
             </div>
             <img
-              src="/assets/aistudio/1797873806202_3cf56fb0.jpg"
+              src={publicAsset('assets/aistudio/1797873806202_3cf56fb0.jpg')}
               alt="Logo Jejak Bintang Empat"
               referrerPolicy="no-referrer"
               className="w-12 h-12 rounded-xl object-contain bg-[#0e1417] border border-[#c8a24b]/40 p-0.5 shrink-0"
