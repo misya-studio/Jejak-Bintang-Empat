@@ -1,0 +1,8 @@
+{
+  "name": "Remix Komando TNI-POLRI",
+  "description": "Simulasi RPG naratif strategi militer dan manajemen karier perwira TNI dan POLRI dari Taruna hingga Jenderal Bintang Empat dengan panggung animasi interaktif.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

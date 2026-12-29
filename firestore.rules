@@ -1,0 +1,302 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'muhamadiqbalsyachjaya@gmail.com'
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 200
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCareerSave(data, userId, careerId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'careerId',
+          'playerName',
+          'rank',
+          'turn',
+          'statusGame',
+          'campaign',
+          'history',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'careerId',
+          'playerName',
+          'rank',
+          'turn',
+          'statusGame',
+          'campaign',
+          'previousStats',
+          'previousRelasi',
+          'history',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.careerId is string
+        && data.careerId.size() >= 1
+        && data.careerId.size() <= 64
+        && data.careerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.careerId == careerId
+        && data.playerName is string
+        && data.playerName.size() >= 1
+        && data.playerName.size() <= 80
+        && data.rank is string
+        && data.rank.size() >= 1
+        && data.rank.size() <= 80
+        && data.turn is number
+        && data.turn >= 1
+        && data.turn <= 200
+        && data.statusGame is string
+        && data.statusGame.size() >= 6
+        && data.statusGame.size() <= 12
+        && data.statusGame in ['BERJALAN', 'MENANG', 'GAME_OVER']
+        && data.campaign is map
+        && data.campaign.keys().hasAll(['nama', 'rankIndex', 'payload'])
+        && data.campaign.nama is string
+        && data.campaign.nama.size() >= 1
+        && data.campaign.nama.size() <= 80
+        && data.campaign.rankIndex is number
+        && data.campaign.payload is map
+        && (!('previousStats' in data) || data.previousStats == null || data.previousStats is map)
+        && (!('previousRelasi' in data) || data.previousRelasi == null || data.previousRelasi is map)
+        && data.history is list
+        && data.history.size() <= 100
+        && (data.history.size() == 0 || data.history[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCareerArchive(data, userId, archiveId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'archiveId',
+          'playerName',
+          'finalRank',
+          'finalJabatan',
+          'jalurKarier',
+          'finalUsia',
+          'totalTurns',
+          'statusGame',
+          'honorsCount',
+          'avgStat',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'archiveId',
+          'playerName',
+          'finalRank',
+          'finalJabatan',
+          'jalurKarier',
+          'finalUsia',
+          'totalTurns',
+          'statusGame',
+          'honorsCount',
+          'avgStat',
+          'createdAt'
+        ])
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.archiveId is string
+        && isValidId(data.archiveId)
+        && data.archiveId == archiveId
+        && data.playerName is string
+        && data.playerName.size() >= 1
+        && data.playerName.size() <= 80
+        && data.finalRank is string
+        && data.finalRank.size() >= 1
+        && data.finalRank.size() <= 80
+        && data.finalJabatan is string
+        && data.finalJabatan.size() >= 1
+        && data.finalJabatan.size() <= 140
+        && data.jalurKarier is string
+        && data.jalurKarier.size() >= 1
+        && data.jalurKarier.size() <= 120
+        && data.finalUsia is number
+        && data.finalUsia >= 18
+        && data.finalUsia <= 100
+        && data.totalTurns is number
+        && data.totalTurns >= 1
+        && data.totalTurns <= 200
+        && data.statusGame is string
+        && data.statusGame.size() >= 6
+        && data.statusGame.size() <= 12
+        && data.statusGame in ['MENANG', 'GAME_OVER']
+        && data.honorsCount is number
+        && data.honorsCount >= 0
+        && data.honorsCount <= 100
+        && data.avgStat is number
+        && data.avgStat >= 0
+        && data.avgStat <= 100
+        && data.createdAt is timestamp;
+    }
+
+    // Server-managed admin allowlist (client writes strictly denied)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isOwner(adminId);
+      allow list, create, update, delete: if false;
+    }
+
+    // Collection group read-only rules exclusively for verified admins
+    match /{path=**}/careers/{careerId} {
+      allow list: if isAdmin();
+    }
+
+    match /{path=**}/archives/{archiveId} {
+      allow list: if isAdmin();
+    }
+
+    // Users private profile collection (PII isolated to owner or verified admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt'])
+        );
+
+      allow delete: if false;
+
+      // Active/cloud career save subcollection
+      match /careers/{careerId} {
+        allow get: if isValidId(userId) && isValidId(careerId) && (isOwner(userId) || isAdmin());
+        allow list: if isAdmin();
+
+        allow create: if isValidId(userId)
+          && isValidId(careerId)
+          && isOwner(userId)
+          && isValidCareerSave(incoming(), userId, careerId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isValidId(userId)
+          && isValidId(careerId)
+          && isOwner(userId)
+          && isValidCareerSave(incoming(), userId, careerId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().careerId == existing().careerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && (
+            // Action 1: Advance in-progress career
+            (
+              existing().statusGame == 'BERJALAN'
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'playerName',
+                'rank',
+                'turn',
+                'statusGame',
+                'campaign',
+                'previousStats',
+                'previousRelasi',
+                'history',
+                'updatedAt'
+              ])
+            )
+            ||
+            // Action 2: Reset save slot for a brand-new career
+            (
+              incoming().turn == 1
+              && incoming().statusGame == 'BERJALAN'
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'playerName',
+                'rank',
+                'turn',
+                'statusGame',
+                'campaign',
+                'previousStats',
+                'previousRelasi',
+                'history',
+                'updatedAt'
+              ])
+            )
+          );
+
+        allow delete: if isValidId(userId) && isValidId(careerId) && isOwner(userId);
+      }
+
+      // Immutable completed career archives
+      match /archives/{archiveId} {
+        allow get: if isValidId(userId) && isValidId(archiveId) && (isOwner(userId) || isAdmin());
+        allow list: if isAdmin() || (isOwner(userId) && resource.data.ownerId == request.auth.uid);
+
+        allow create: if isValidId(userId)
+          && isValidId(archiveId)
+          && isOwner(userId)
+          && isValidCareerArchive(incoming(), userId, archiveId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(archiveId) && isOwner(userId);
+      }
+    }
+  }
+}

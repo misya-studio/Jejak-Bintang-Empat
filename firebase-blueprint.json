@@ -1,0 +1,252 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Google user profile for Komando Karier TNI.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name from Google account.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified Google account email.",
+          "maxLength": 200
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional Google avatar URL.",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "CareerSave": {
+      "title": "CareerSave",
+      "description": "Cloud-synced active career campaign state and decision history for a signed-in player.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "careerId": {
+          "type": "string",
+          "description": "Career slot identifier (e.g., active).",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerName": {
+          "type": "string",
+          "description": "Officer name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "rank": {
+          "type": "string",
+          "description": "Current officer rank.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "turn": {
+          "type": "number",
+          "description": "Current turn index."
+        },
+        "statusGame": {
+          "type": "string",
+          "enum": ["BERJALAN", "MENANG", "GAME_OVER"],
+          "description": "Current game lifecycle status."
+        },
+        "campaign": {
+          "type": "object",
+          "description": "Native Map holding CampaignState."
+        },
+        "previousStats": {
+          "type": "object",
+          "description": "Optional previous turn statistics snapshot."
+        },
+        "previousRelasi": {
+          "type": "object",
+          "description": "Optional previous turn command relation snapshot."
+        },
+        "history": {
+          "type": "array",
+          "description": "Bounded native list of CareerLogEntry objects (max 100)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "careerId",
+        "playerName",
+        "rank",
+        "turn",
+        "statusGame",
+        "campaign",
+        "history",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CareerArchive": {
+      "title": "CareerArchive",
+      "description": "Immutable completed career summary archived for a Google-authenticated player.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "archiveId": {
+          "type": "string",
+          "description": "Unique archive document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerName": {
+          "type": "string",
+          "description": "Officer name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "finalRank": {
+          "type": "string",
+          "description": "Final rank achieved.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "finalJabatan": {
+          "type": "string",
+          "description": "Final position held.",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "jalurKarier": {
+          "type": "string",
+          "description": "Career track label.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "finalUsia": {
+          "type": "number",
+          "description": "Final age at end of career."
+        },
+        "totalTurns": {
+          "type": "number",
+          "description": "Total turns played."
+        },
+        "statusGame": {
+          "type": "string",
+          "enum": ["MENANG", "GAME_OVER"],
+          "description": "Terminal result of the career."
+        },
+        "honorsCount": {
+          "type": "number",
+          "description": "Number of honors earned."
+        },
+        "avgStat": {
+          "type": "number",
+          "description": "Average final score across the four indicators."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server archive creation timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "archiveId",
+        "playerName",
+        "finalRank",
+        "finalJabatan",
+        "jalurKarier",
+        "finalUsia",
+        "totalTurns",
+        "statusGame",
+        "honorsCount",
+        "avgStat",
+        "createdAt"
+      ]
+    },
+    "AdminEntry": {
+      "title": "AdminEntry",
+      "description": "Server-managed admin allowlist document keyed by Firebase Auth UID (client writes strictly denied).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Admin Firebase Auth UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified admin email.",
+          "maxLength": 200
+        }
+      },
+      "required": ["uid", "email"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminEntry"
+      },
+      "description": "Server-managed admin allowlist. Client writes are forbidden."
+    },
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private Google user profile documents keyed by Auth UID."
+    },
+    "/users/{userId}/careers/{careerId}": {
+      "schema": {
+        "$ref": "#/entities/CareerSave"
+      },
+      "description": "User-owned cloud career save slot (active campaign)."
+    },
+    "/users/{userId}/archives/{archiveId}": {
+      "schema": {
+        "$ref": "#/entities/CareerArchive"
+      },
+      "description": "User-owned immutable Hall of Fame records of finished campaigns."
+    }
+  }
+}
