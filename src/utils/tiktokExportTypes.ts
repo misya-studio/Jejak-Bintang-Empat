@@ -116,8 +116,46 @@ export interface TikTokRanksData {
   apexPositions: TikTokApexPosition[];
 }
 
+export interface TikTokOutcomeAwardItem {
+  nama: string;
+  pitaWarna: string[];
+  bintangPita?: boolean;
+}
+
+export interface TikTokOutcomeData {
+  kind: 'outcome';
+  matra: MatraTNI;
+  turn: number;
+  tahunDinas: string;
+  kasusTahun: number;
+  totalKasusTahun: number;
+  pangkat: string;
+  jabatan: string;
+  judulAdegan: string;
+  decisionLabel: string;
+  outcomeText: string;
+  deltas: {
+    integritas: number;
+    loyalitas_pasukan: number;
+    kemampuan_taktis: number;
+    dukungan_politik: number;
+  };
+  newStats: StatistikPemain;
+  relasiDeltas: RelasiKomando;
+  newRelasi: RelasiKomando;
+  gajiAkumulasi: number;
+  proyekSaldoDelta: number;
+  newSaldo: number;
+  mutasiLokasi?: string;
+  promotionStatus: 'PROMOTED' | 'ACCELERATED' | 'BLOCKED' | 'MAINTAINED';
+  promotionMessage: string;
+  nextRankName: string;
+  newlyEarnedAwards: TikTokOutcomeAwardItem[];
+}
+
 export type TikTokExportPayload =
   | TikTokQuestionData
+  | TikTokOutcomeData
   | TikTokProfileData
   | TikTokStructureData
   | TikTokRoadmapData

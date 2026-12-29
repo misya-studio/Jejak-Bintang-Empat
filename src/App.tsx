@@ -1440,13 +1440,58 @@ export default function App() {
               aria-live="polite"
               className={`rounded-lg border border-[#c8a24b]/70 bg-[#161e18] ${isMobileMode ? 'p-4' : 'p-6'} space-y-5`}
             >
-              <div className="flex flex-wrap items-baseline justify-between gap-2 pb-3 border-b border-white/10">
-                <h2 className="font-display text-xl font-semibold text-[#f5e3b0]">
-                  Respon &amp; Dampak Keputusan
-                </h2>
-                <span className="text-xs font-medium text-[#c8a24b]">
-                  Hasil Tindakan Babak {currentState.turn}
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
+                <div>
+                  <h2 className="font-display text-xl font-semibold text-[#f5e3b0]">
+                    Respon &amp; Dampak Keputusan
+                  </h2>
+                  <span className="text-xs font-medium text-[#c8a24b]">
+                    Hasil Tindakan Babak {currentState.turn}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    tacticalAudio.playClick();
+                    setTiktokPayload({
+                      kind: 'outcome',
+                      matra: activeMatra,
+                      turn: currentState.turn,
+                      tahunDinas: currentState.tahun_dinas,
+                      kasusTahun: currentState.kasus_tahun,
+                      totalKasusTahun: currentState.total_kasus_tahun,
+                      pangkat: currentState.profil_pemain.pangkat,
+                      jabatan: currentState.profil_pemain.jabatan,
+                      judulAdegan: scene_animation.judul_adegan,
+                      decisionLabel: pendingResolution.decisionLabel,
+                      outcomeText: pendingResolution.outcomeText,
+                      deltas: pendingResolution.deltas,
+                      newStats: pendingResolution.newStats,
+                      relasiDeltas: pendingResolution.relasiDeltas,
+                      newRelasi: pendingResolution.newRelasi,
+                      gajiAkumulasi: pendingResolution.gajiAkumulasi,
+                      proyekSaldoDelta: pendingResolution.proyekSaldoDelta,
+                      newSaldo: pendingResolution.newSaldo,
+                      mutasiLokasi: pendingResolution.mutasiLokasi,
+                      promotionStatus: pendingResolution.promotionStatus,
+                      promotionMessage: pendingResolution.promotionMessage,
+                      nextRankName: pendingResolution.nextRankName,
+                      newlyEarnedAwards: pendingResolution.newlyEarnedAwards.map((rawHonor) => {
+                        const honor = getHonorForMatra(rawHonor, activeMatra);
+                        return {
+                          nama: honor.nama,
+                          pitaWarna: honor.pitaWarna,
+                          bintangPita: honor.bintangPita,
+                        };
+                      }),
+                    });
+                  }}
+                  title="Unduh respon & dampak keputusan format 9:16 untuk TikTok"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[#c8a24b]/50 bg-[#101513] text-[11px] font-semibold text-[#f5e3b0] hover:border-[#c8a24b] hover:bg-[#1a221d] transition-colors whitespace-nowrap"
+                >
+                  <Download className="w-3.5 h-3.5 text-[#c8a24b]" />
+                  <span>Unduh 9:16</span>
+                </button>
               </div>
 
               <div className="text-xs text-[#a6b0a8]">

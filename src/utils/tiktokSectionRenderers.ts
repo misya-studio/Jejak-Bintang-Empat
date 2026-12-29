@@ -10,6 +10,7 @@ import {
 } from './tiktokCardRenderer';
 import type {
   TikTokExportPayload,
+  TikTokOutcomeData,
   TikTokProfileData,
   TikTokRanksData,
   TikTokRoadmapData,
@@ -1085,6 +1086,400 @@ export async function renderRanksTikTokCard(
   );
 }
 
+function fmtSigned(v: number): string {
+  if (v > 0) return `+${v}`;
+  return String(v);
+}
+
+export async function renderOutcomeTikTokCard(
+  canvas: HTMLCanvasElement,
+  data: TikTokOutcomeData,
+  includeFinance = true,
+): Promise<void> {
+  canvas.width = TIKTOK_WIDTH;
+  canvas.height = TIKTOK_HEIGHT;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const logoImg = await getLogo();
+  drawBackdrop(ctx, logoImg);
+
+  const x = TIKTOK_SAFE_ZONE.left;
+  const footerY = TIKTOK_SAFE_ZONE.bottom - 58;
+  const maxBodyBottom = footerY - 18;
+
+  let y = drawHeader(
+    ctx,
+    logoImg,
+    x,
+    TIKTOK_SAFE_ZONE.top,
+    'Respon & Dampak Keputusan',
+    `${data.matra} · Thn ${data.tahunDinas} · Babak ${data.turn} · ${data.pangkat}`,
+  );
+
+  // Subtle scene context line
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = '#9ea8a0';
+  ctx.font = '600 18px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText(
+    truncateText(
+      ctx,
+      `${data.judulAdegan} · K${data.kasusTahun}/${data.totalKasusTahun}`,
+      SAFE_W,
+    ),
+    x,
+    y,
+  );
+  y += 30;
+
+  // Chosen command pill/card
+  ctx.font = '700 23px "Plus Jakarta Sans", sans-serif';
+  const decLines = wrapLines(ctx, data.decisionLabel, SAFE_W - 44, 3);
+  const decH = 44 + decLines.length * 30;
+  roundRect(ctx, x, y, SAFE_W, decH, 12);
+  ctx.fillStyle = 'rgba(200, 162, 75, 0.12)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(200, 162, 75, 0.65)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = '#e4c26f';
+  ctx.font = '700 15px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('PERINTAH DILAKSANAKAN', x + 22, y + 14);
+  ctx.fillStyle = '#f5f6f2';
+  ctx.font = '700 23px "Plus Jakarta Sans", sans-serif';
+  decLines.forEach((line, idx) => {
+    ctx.fillText(line, x + 22, y + 36 + idx * 30);
+  });
+  y += decH + 18;
+
+  // Measure space needed for bottom grids + optional blocks so outcome text scales cleanly
+  const hasMutasi = Boolean(data.mutasiLokasi);
+  const hasPromo = Boolean(data.promotionMessage);
+  const hasAwards = data.newlyEarnedAwards.length > 0;
+
+  const statGridH = 112;
+  const relGridH = 110;
+  const finGridH = includeFinance ? 104 : 0;
+  const mutasiH = hasMutasi ? 66 : 0;
+  const promoH = hasPromo ? 116 : 0;
+  const awardsH = hasAwards ? 96 : 0;
+
+  const gapCount =
+    2 +
+    (includeFinance ? 1 : 0) +
+    (hasMutasi ? 1 : 0) +
+    (hasPromo ? 1 : 0) +
+    (hasAwards ? 1 : 0);
+  const reservedBottom = statGridH + relGridH + finGridH + mutasiH + promoH + awardsH + gapCount * 16;
+  const availableOutcomeH = Math.max(190, maxBodyBottom - y - reservedBottom);
+
+  // Outcome narrative box with adaptive font size
+  const paragraphs = data.outcomeText
+    .split(/\n+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  let outFont = 23;
+  let outLineH = 33;
+  let outLines: string[] = [];
+  for (const size of [24, 22, 20, 18]) {
+    outFont = size;
+    outLineH = Math.round(size * 1.44);
+    ctx.font = `500 ${outFont}px "Plus Jakarta Sans", sans-serif`;
+    const maxLines = Math.max(4, Math.floor((availableOutcomeH - 42) / outLineH));
+    const collected: string[] = [];
+    for (let pi = 0; pi < paragraphs.length; pi += 1) {
+      const rem = maxLines - collected.length;
+      if (rem <= 0) break;
+      const pLines = wrapLines(ctx, paragraphs[pi], SAFE_W - 44, rem);
+      collected.push(...pLines);
+    }
+    outLines = collected;
+    if (outLines.length * outLineH + 42 <= availableOutcomeH || size === 18) {
+      break;
+    }
+  }
+  const actualOutcomeH = Math.min(availableOutcomeH, Math.max(120, outLines.length * outLineH + 46));
+  roundRect(ctx, x, y, SAFE_W, actualOutcomeH, 12);
+  ctx.fillStyle = 'rgba(16, 22, 19, 0.94)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = '#c8a24b';
+  ctx.font = '700 15px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('HASIL & KONSEKUENSI DI LAPANGAN', x + 22, y + 14);
+  ctx.fillStyle = '#eef2ee';
+  ctx.font = `500 ${outFont}px "Plus Jakarta Sans", sans-serif`;
+  outLines.forEach((line, idx) => {
+    ctx.fillText(line, x + 22, y + 40 + idx * outLineH);
+  });
+  y += actualOutcomeH + 16;
+
+  // 4-Column Stat Impact Grid
+  ctx.fillStyle = '#b8c1b9';
+  ctx.font = '600 15px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('DAMPAK 4 PILAR PENILAIAN', x, y);
+  y += 24;
+
+  const statGap = 12;
+  const statW = (SAFE_W - statGap * 3) / 4;
+  const statItems = [
+    { label: 'INTEGRITAS', delta: data.deltas.integritas, total: data.newStats.integritas },
+    { label: 'LOYALITAS', delta: data.deltas.loyalitas_pasukan, total: data.newStats.loyalitas_pasukan },
+    { label: 'TAKTIS', delta: data.deltas.kemampuan_taktis, total: data.newStats.kemampuan_taktis },
+    { label: 'POLITIK', delta: data.deltas.dukungan_politik, total: data.newStats.dukungan_politik },
+  ];
+  statItems.forEach((item, i) => {
+    const sx = x + i * (statW + statGap);
+    roundRect(ctx, sx, y, statW, 88, 10);
+    ctx.fillStyle =
+      item.delta > 0
+        ? 'rgba(54, 166, 110, 0.14)'
+        : item.delta < 0
+          ? 'rgba(214, 69, 69, 0.14)'
+          : 'rgba(16, 21, 19, 0.9)';
+    ctx.fill();
+    ctx.strokeStyle =
+      item.delta > 0
+        ? 'rgba(123, 224, 171, 0.45)'
+        : item.delta < 0
+          ? 'rgba(242, 155, 155, 0.45)'
+          : 'rgba(255, 255, 255, 0.12)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#aeb7af';
+    ctx.font = '700 13px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(item.label, sx + statW / 2, y + 12);
+
+    ctx.fillStyle =
+      item.delta > 0 ? '#7be0ab' : item.delta < 0 ? '#f29b9b' : '#cfd6d0';
+    ctx.font = '700 32px "JetBrains Mono", monospace';
+    ctx.fillText(fmtSigned(item.delta), sx + statW / 2, y + 31);
+
+    ctx.fillStyle = '#8e9890';
+    ctx.font = '500 13px "JetBrains Mono", monospace';
+    ctx.fillText(`Total ${item.total}`, sx + statW / 2, y + 66);
+  });
+  ctx.textAlign = 'left';
+  y += 88 + 16;
+
+  // 3-Column Relation Impact Grid
+  ctx.fillStyle = '#b8c1b9';
+  ctx.font = '600 15px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('RESPON RELASI KOMANDO', x, y);
+  y += 24;
+
+  const relGap = 12;
+  const relW = (SAFE_W - relGap * 2) / 3;
+  const relItems = [
+    { label: 'Atasan Langsung', delta: data.relasiDeltas.atasan, total: data.newRelasi.atasan },
+    { label: 'Teman Sejawat', delta: data.relasiDeltas.sejawat, total: data.newRelasi.sejawat },
+    { label: 'Bawahan', delta: data.relasiDeltas.bawahan, total: data.newRelasi.bawahan },
+  ];
+  relItems.forEach((item, i) => {
+    const rx = x + i * (relW + relGap);
+    roundRect(ctx, rx, y, relW, 84, 10);
+    ctx.fillStyle = 'rgba(16, 21, 19, 0.92)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#aeb7af';
+    ctx.font = '600 14px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(item.label, rx + 16, y + 14);
+
+    ctx.fillStyle =
+      item.delta > 0 ? '#7be0ab' : item.delta < 0 ? '#f29b9b' : '#cfd6d0';
+    ctx.font = '700 28px "JetBrains Mono", monospace';
+    ctx.fillText(fmtSigned(item.delta), rx + 16, y + 40);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#cfd6d0';
+    ctx.font = '600 14px "JetBrains Mono", monospace';
+    ctx.fillText(`${item.total}/100`, rx + relW - 16, y + 48);
+    ctx.textAlign = 'left';
+  });
+  y += 84 + 16;
+
+  // Optional Financial Summary
+  if (includeFinance) {
+    ctx.fillStyle = '#b8c1b9';
+    ctx.font = '600 15px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('PERUBAHAN KEUANGAN (SIMULASI)', x, y);
+    y += 24;
+
+    const finW = (SAFE_W - relGap * 2) / 3;
+    const finItems = [
+      {
+        label: 'Gaji Bersih',
+        val: formatRupiah(data.gajiAkumulasi, true),
+        color: '#7be0ab',
+      },
+      {
+        label: 'Proyek / Hidup',
+        val:
+          data.proyekSaldoDelta === 0
+            ? 'Rp 0'
+            : formatRupiah(data.proyekSaldoDelta, true),
+        color:
+          data.proyekSaldoDelta > 0
+            ? '#e4c26f'
+            : data.proyekSaldoDelta < 0
+              ? '#f29b9b'
+              : '#cfd6d0',
+      },
+      {
+        label: 'Tabungan Akhir',
+        val: formatRupiah(data.newSaldo),
+        color: data.newSaldo < 0 ? '#f29b9b' : '#f5f6f2',
+      },
+    ];
+    finItems.forEach((item, i) => {
+      const fx = x + i * (finW + relGap);
+      roundRect(ctx, fx, y, finW, 78, 10);
+      ctx.fillStyle = 'rgba(16, 21, 19, 0.92)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#9ea8a0';
+      ctx.font = '600 14px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(item.label, fx + 14, y + 14);
+
+      ctx.fillStyle = item.color;
+      ctx.font = '700 18px "JetBrains Mono", monospace';
+      ctx.fillText(truncateText(ctx, item.val, finW - 28), fx + 14, y + 40);
+    });
+    y += 78 + 16;
+  }
+
+  // Optional Mutasi notice
+  if (hasMutasi && data.mutasiLokasi) {
+    roundRect(ctx, x, y, SAFE_W, 56, 10);
+    ctx.fillStyle = 'rgba(54, 166, 110, 0.1)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(123, 224, 171, 0.38)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = '#7be0ab';
+    ctx.font = '700 16px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('MUTASI:', x + 18, y + 19);
+    ctx.fillStyle = '#f5f6f2';
+    ctx.font = '600 17px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(truncateText(ctx, data.mutasiLokasi, SAFE_W - 118), x + 98, y + 18);
+    y += 56 + 14;
+  }
+
+  // Optional Promotion status card
+  if (hasPromo) {
+    const promoBg =
+      data.promotionStatus === 'ACCELERATED'
+        ? 'rgba(54, 166, 110, 0.15)'
+        : data.promotionStatus === 'PROMOTED'
+          ? 'rgba(200, 162, 75, 0.15)'
+          : data.promotionStatus === 'BLOCKED'
+            ? 'rgba(217, 130, 43, 0.16)'
+            : 'rgba(16, 21, 19, 0.9)';
+    const promoBorder =
+      data.promotionStatus === 'ACCELERATED'
+        ? 'rgba(123, 224, 171, 0.55)'
+        : data.promotionStatus === 'PROMOTED'
+          ? 'rgba(228, 194, 111, 0.55)'
+          : data.promotionStatus === 'BLOCKED'
+            ? 'rgba(245, 199, 148, 0.55)'
+            : 'rgba(255, 255, 255, 0.14)';
+    const promoColor =
+      data.promotionStatus === 'ACCELERATED'
+        ? '#a7f0cb'
+        : data.promotionStatus === 'PROMOTED'
+          ? '#f5e3b0'
+          : data.promotionStatus === 'BLOCKED'
+            ? '#f5c794'
+            : '#cfd6d0';
+    const promoTitle =
+      data.promotionStatus === 'ACCELERATED'
+        ? `JALUR PERCEPATAN — NAIK KE ${data.nextRankName.toUpperCase()}`
+        : data.promotionStatus === 'PROMOTED'
+          ? `NAIK PANGKAT KE ${data.nextRankName.toUpperCase()}`
+          : data.promotionStatus === 'BLOCKED'
+            ? 'STATUS KEPANGKATAN: PROMOSI TERTAHAN'
+            : 'STATUS KEPANGKATAN: EVALUASI BERJALAN';
+
+    ctx.font = '500 17px "Plus Jakarta Sans", sans-serif';
+    const pLines = wrapLines(ctx, data.promotionMessage, SAFE_W - 36, 3);
+    const pCardH = 44 + pLines.length * 24;
+    roundRect(ctx, x, y, SAFE_W, pCardH, 10);
+    ctx.fillStyle = promoBg;
+    ctx.fill();
+    ctx.strokeStyle = promoBorder;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = promoColor;
+    ctx.font = '700 15px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(truncateText(ctx, promoTitle, SAFE_W - 36), x + 18, y + 13);
+
+    ctx.fillStyle = '#e6ece7';
+    ctx.font = '500 17px "Plus Jakarta Sans", sans-serif';
+    pLines.forEach((line, idx) => {
+      ctx.fillText(line, x + 18, y + 36 + idx * 24);
+    });
+    y += pCardH + 14;
+  }
+
+  // Optional Newly Earned Awards
+  if (hasAwards && y + 76 <= maxBodyBottom) {
+    const names = data.newlyEarnedAwards.map((a) => a.nama).join(' · ');
+    roundRect(ctx, x, y, SAFE_W, 78, 10);
+    ctx.fillStyle = 'rgba(200, 162, 75, 0.14)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(228, 194, 111, 0.6)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    const first = data.newlyEarnedAwards[0];
+    if (first && first.pitaWarna.length > 0) {
+      const rx = x + 18;
+      const ry = y + 25;
+      const rw = 52;
+      const rh = 24;
+      const sw = rw / first.pitaWarna.length;
+      first.pitaWarna.forEach((c, si) => {
+        ctx.fillStyle = c;
+        ctx.fillRect(rx + si * sw, ry, sw + 0.5, rh);
+      });
+      ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(rx, ry, rw, rh);
+    }
+
+    ctx.fillStyle = '#f5e3b0';
+    ctx.font = '700 14px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(
+      `PENGANUGERAHAN BARU (${data.newlyEarnedAwards.length})`,
+      x + 86,
+      y + 15,
+    );
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '600 19px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(truncateText(ctx, names, SAFE_W - 104), x + 86, y + 38);
+  }
+
+  drawSectionFooter(
+    ctx,
+    x,
+    footerY,
+    'Setuju dengan langkah ini? Tulis komentarmu & ikuti kelanjutannya!',
+  );
+}
+
 export function buildPayloadCaption(payload: TikTokExportPayload): string {
   const matraTag = payload.matra.replace(/\s+/g, '');
   if (payload.kind === 'question') {
@@ -1103,6 +1498,32 @@ export function buildPayloadCaption(payload: TikTokExportPayload): string {
       'Kalau kamu jadi perwira ini, pilih A, B, C, atau D? Tulis di komentar!',
       `#JejakBintangEmpat #${matraTag} #TNI #Polri #SimulasiKarier #DilemaPemimpin`,
     ].join('\n');
+  }
+  if (payload.kind === 'outcome') {
+    const promoLine = payload.promotionMessage
+      ? `Status Kepangkatan: ${payload.promotionMessage}`
+      : '';
+    const awardLine =
+      payload.newlyEarnedAwards.length > 0
+        ? `Penghargaan baru: ${payload.newlyEarnedAwards.map((a) => a.nama).join(', ')}`
+        : '';
+    return [
+      `[Respon & Dampak Keputusan · ${payload.matra} · Babak ${payload.turn}]`,
+      `${payload.judulAdegan} (${payload.pangkat})`,
+      '',
+      `Keputusan: ${payload.decisionLabel}`,
+      payload.outcomeText,
+      '',
+      `Dampak: INT ${fmtSigned(payload.deltas.integritas)} · LOY ${fmtSigned(payload.deltas.loyalitas_pasukan)} · TAK ${fmtSigned(payload.deltas.kemampuan_taktis)} · POL ${fmtSigned(payload.deltas.dukungan_politik)}`,
+      `Relasi: Atasan ${fmtSigned(payload.relasiDeltas.atasan)} · Sejawat ${fmtSigned(payload.relasiDeltas.sejawat)} · Bawahan ${fmtSigned(payload.relasiDeltas.bawahan)}`,
+      promoLine,
+      awardLine,
+      '',
+      'Setuju sama keputusan ini, atau punya langkah yang lebih mantap? Tulis di komentar!',
+      `#JejakBintangEmpat #${matraTag} #TNI #Polri #SimulasiKarier #HasilKeputusan`,
+    ]
+      .filter((line, idx, arr) => !(line === '' && arr[idx - 1] === ''))
+      .join('\n');
   }
   if (payload.kind === 'profile') {
     const honors = payload.earnedHonors.map((h) => h.singkat).join(', ');
@@ -1159,6 +1580,14 @@ export function buildPayloadFilename(payload: TikTokExportPayload): string {
       .replace(/^-|-$/g, '')
       .slice(0, 32);
     return `komando-${matraSlug}-babak-${payload.turn}-${titleSlug || 'soal'}-tiktok-9x16.png`;
+  }
+  if (payload.kind === 'outcome') {
+    const titleSlug = payload.judulAdegan
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 28);
+    return `komando-${matraSlug}-babak-${payload.turn}-dampak-${titleSlug || 'keputusan'}-tiktok-9x16.png`;
   }
   if (payload.kind === 'profile') {
     return `komando-${matraSlug}-profil-penghargaan-tiktok-9x16.png`;

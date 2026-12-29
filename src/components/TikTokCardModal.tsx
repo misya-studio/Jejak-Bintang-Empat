@@ -17,6 +17,7 @@ import type { TikTokExportPayload } from '../utils/tiktokExportTypes';
 import {
   buildPayloadCaption,
   buildPayloadFilename,
+  renderOutcomeTikTokCard,
   renderProfileTikTokCard,
   renderRanksTikTokCard,
   renderRoadmapTikTokCard,
@@ -31,6 +32,7 @@ interface TikTokCardModalProps {
 
 const MODAL_TITLES: Record<TikTokExportPayload['kind'], string> = {
   question: 'Unduh Soal & Pilihan 9:16 untuk TikTok',
+  outcome: 'Unduh Respon & Dampak Keputusan 9:16',
   profile: 'Unduh Profil & Tanda Penghormatan 9:16',
   structure: 'Unduh Struktur & Dinamika Jabatan 9:16',
   roadmap: 'Unduh Peta Target Promosi 9:16',
@@ -40,6 +42,8 @@ const MODAL_TITLES: Record<TikTokExportPayload['kind'], string> = {
 const MODAL_DESC: Record<TikTokExportPayload['kind'], string> = {
   question:
     'Seluruh judul kasus, soal, dan pilihan A–D otomatis dikemas di dalam area aman TikTok.',
+  outcome:
+    'Menampilkan keputusan yang diambil, hasil di lapangan, dampak 4 pilar, respon relasi, status promosi, dan penghargaan baru.',
   profile:
     'Menampilkan pangkat, jabatan, lokasi, 4 pilar, dan rak tanda kehormatan/piagam di dalam area aman TikTok.',
   structure:
@@ -83,6 +87,8 @@ export function TikTokCardModal({ open, payload, onClose }: TikTokCardModalProps
           includeProfileHeader,
           includeCommentCta,
         });
+      } else if (payload.kind === 'outcome') {
+        await renderOutcomeTikTokCard(canvas, payload, includeFinanceOnProfile);
       } else if (payload.kind === 'profile') {
         await renderProfileTikTokCard(canvas, payload, includeFinanceOnProfile);
       } else if (payload.kind === 'structure') {
@@ -291,7 +297,9 @@ export function TikTokCardModal({ open, payload, onClose }: TikTokCardModalProps
               </p>
             </div>
 
-            {(payload.kind === 'question' || payload.kind === 'profile') && (
+            {(payload.kind === 'question' ||
+              payload.kind === 'profile' ||
+              payload.kind === 'outcome') && (
               <div className="rounded-md border border-white/10 bg-[#101513] p-4 space-y-3">
                 <div className="text-xs font-semibold uppercase tracking-wider text-[#c8a24b]">
                   Isi Gambar
@@ -321,7 +329,7 @@ export function TikTokCardModal({ open, payload, onClose }: TikTokCardModalProps
                   </>
                 )}
 
-                {payload.kind === 'profile' && (
+                {(payload.kind === 'profile' || payload.kind === 'outcome') && (
                   <label className="flex items-start gap-2.5 cursor-pointer text-xs text-[#dde3de]">
                     <input
                       type="checkbox"
@@ -329,7 +337,11 @@ export function TikTokCardModal({ open, payload, onClose }: TikTokCardModalProps
                       onChange={(e) => setIncludeFinanceOnProfile(e.target.checked)}
                       className="mt-0.5 accent-[#c8a24b]"
                     />
-                    <span>Tampilkan gaji &amp; saldo tabungan di kartu profil</span>
+                    <span>
+                      {payload.kind === 'outcome'
+                        ? 'Tampilkan perubahan gaji & saldo tabungan di kartu dampak'
+                        : 'Tampilkan gaji & saldo tabungan di kartu profil'}
+                    </span>
                   </label>
                 )}
               </div>
