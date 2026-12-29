@@ -3,6 +3,7 @@ import { ArrowRight, CheckCircle2, Compass, Download, Landmark, Lock, Zap, X } f
 import {
   canUsePoliticalOverride,
   computePoliticalNetwork,
+  getPoliticalOverrideRequirements,
 } from '../data/politicalNetwork';
 import { MATRA_META, normalizeMatra } from '../data/matraProfile';
 import {
@@ -57,16 +58,9 @@ export function PromotionRoadmapModal({
   const matraMeta = MATRA_META[activeMatra];
   const matraSpecs = getPromotionSpecsForMatra(activeMatra);
 
-  const { currentSpec, nextSpec, checks, allMet } = getNextPromotionTarget({
-    currentPangkat: profil.pangkat,
-    jabatan: profil.jabatan,
-    stats: statistik,
-    relasi,
-    korupsiCount,
-    promosiTerhambat: profil.promosi_terhambat,
-    matra: activeMatra,
-  });
-
+  const provisionalSpec = matraSpecs.find(
+    (s) => s.pangkat.toLowerCase() === profil.pangkat.toLowerCase(),
+  );
   const network =
     dukunganDetail ??
     computePoliticalNetwork({
@@ -75,12 +69,30 @@ export function PromotionRoadmapModal({
       flags,
       korupsiCount,
       nepotismeCount,
-      rankIndex: currentSpec.rankIndex,
+      rankIndex: provisionalSpec?.rankIndex ?? 3,
+      matra: activeMatra,
     });
+
+  const { currentSpec, nextSpec, checks, allMet } = getNextPromotionTarget({
+    currentPangkat: profil.pangkat,
+    jabatan: profil.jabatan,
+    stats: statistik,
+    relasi,
+    korupsiCount,
+    nepotismeCount,
+    network,
+    promosiTerhambat: profil.promosi_terhambat,
+    matra: activeMatra,
+  });
+
+  const overrideReq = getPoliticalOverrideRequirements(nextSpec?.rankIndex ?? currentSpec.rankIndex);
   const politicalOverrideActive = canUsePoliticalOverride({
     stats: statistik,
     relasi,
     network,
+    korupsiCount,
+    nepotismeCount,
+    rankIndex: nextSpec?.rankIndex ?? currentSpec.rankIndex,
   });
 
   const visibleSpecs =
@@ -235,7 +247,7 @@ export function PromotionRoadmapModal({
                           <span className="font-semibold text-[#eceee9]">
                             Jalur Alternatif (Dukungan Politik Kuat):
                           </span>{' '}
-                          Kenaikan hingga Jenderal juga dapat ditembus lewat POL ≥ 70, Kekuatan Koalisi ≥ 66, dan Atasan ≥ 50 (saat ini Koalisi {network.skor_kekuatan_politik}/100).
+                          Hanya terbuka bila POL ≥ {overrideReq.minPol}, Koalisi ≥ {overrideReq.minPower}, Atasan ≥ {overrideReq.minAtasan}, INT ≥ {overrideReq.minInt}, TAK ≥ {overrideReq.minTak}, dan maks. {overrideReq.maxKorupsi} korupsi (saat ini Koalisi {network.skor_kekuatan_politik}/100).
                         </>
                       )}
                     </span>
@@ -299,6 +311,12 @@ export function PromotionRoadmapModal({
                 if (spec.minLoy) reqParts.push(`LOY ${spec.minLoy}`);
                 if (spec.minPol) reqParts.push(`POL ${spec.minPol}`);
                 if (spec.minAtasan > 0) reqParts.push(`Atasan ${spec.minAtasan}`);
+                if (spec.minSejawat) reqParts.push(`Sejawat ${spec.minSejawat}`);
+                if (spec.minBawahan) reqParts.push(`Bawahan ${spec.minBawahan}`);
+                if (spec.minMasyarakat) reqParts.push(`Publik ${spec.minMasyarakat}`);
+                if (spec.maxKorupsi !== undefined) {
+                  reqParts.push(spec.maxKorupsi === 0 ? '0 Korupsi' : `Maks ${spec.maxKorupsi} Korupsi`);
+                }
 
                 return (
                   <li
@@ -324,7 +342,7 @@ export function PromotionRoadmapModal({
                                 : spec.pangkat}
                             </span>
                             <span className="text-xs text-[#98a299]">
-                              · {spec.kategori} · {getProjectedUsiaLabel(spec, profil.usia_percepatan ?? 0)}
+                              · {spec.kategori} · {getProjectedUsiaLabel(spec, profil.usia_percepatan ?? 0)} · Seleksi {spec.tingkatSeleksi}
                             </span>
                           </div>
                           <span

@@ -711,7 +711,9 @@ export default function App() {
     jabatan: profil_pemain.jabatan,
     stats: activeStats,
     relasi: activeRelasi,
-    korupsiCount: campaign.korupsiCount,
+    korupsiCount: activeCampaign.korupsiCount,
+    nepotismeCount: activeCampaign.nepotismeCount,
+    network: activeNetwork,
     promosiTerhambat: profil_pemain.promosi_terhambat,
     matra: activeMatra,
   });

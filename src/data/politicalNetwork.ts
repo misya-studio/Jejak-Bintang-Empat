@@ -231,11 +231,11 @@ export function computePoliticalNetwork(params: {
   );
 
   const statusJalurJenderal =
-    stats.integritas >= 68 && korupsiCount <= 1
+    stats.integritas >= 78 && korupsiCount === 0
       ? 'Jalur Integritas & Profesionalisme Terbuka'
-      : powerAvg >= 68 && stats.dukungan_politik >= 70 && atasanScore >= 50
-        ? 'Jalur Dukungan Politik & Patronase Kuat Aktif (Meski Dimusuhi Publik/Bawahan)'
-        : 'Perlu Memperkuat Pilar Merit atau Koalisi Pendukung Politik';
+      : powerAvg >= 78 && stats.dukungan_politik >= 82 && atasanScore >= 70 && korupsiCount < 2
+        ? 'Jalur Dukungan Politik & Patronase Elit Aktif (Berisiko Tinggi)'
+        : 'Perlu Menguasai Merit, Integritas, & Dukungan Politik Secara Seimbang';
 
   const makeSlotRoster = (
     slotId:
@@ -356,20 +356,63 @@ export function computePoliticalNetwork(params: {
   };
 }
 
+export function getPoliticalOverrideRequirements(rankIndex = 0): {
+  minPol: number;
+  minPower: number;
+  minAtasan: number;
+  minInt: number;
+  minTak: number;
+  maxKorupsi: number;
+  maxNepotisme: number;
+} {
+  if (rankIndex >= 9) {
+    return {
+      minPol: 82,
+      minPower: 78,
+      minAtasan: 70,
+      minInt: 55,
+      minTak: 60,
+      maxKorupsi: 1,
+      maxNepotisme: 2,
+    };
+  }
+  return {
+    minPol: 78,
+    minPower: 74,
+    minAtasan: 65,
+    minInt: 45,
+    minTak: 50,
+    maxKorupsi: 1,
+    maxNepotisme: 2,
+  };
+}
+
 export function canUsePoliticalOverride(params: {
   stats: StatistikPemain;
   relasi: RelasiKomando;
   network: DukunganPolitikSummary;
   korupsiCount?: number;
   nepotismeCount?: number;
+  rankIndex?: number;
 }): boolean {
-  const { stats, relasi, network, korupsiCount = 0, nepotismeCount = 0 } = params;
-  if (korupsiCount >= 5 || korupsiCount + nepotismeCount >= 7) {
+  const {
+    stats,
+    relasi,
+    network,
+    korupsiCount = 0,
+    nepotismeCount = 0,
+    rankIndex = 0,
+  } = params;
+  const req = getPoliticalOverrideRequirements(rankIndex);
+  if (korupsiCount > req.maxKorupsi || nepotismeCount > req.maxNepotisme) {
+    return false;
+  }
+  if (stats.integritas < req.minInt || stats.kemampuan_taktis < req.minTak) {
     return false;
   }
   return (
-    stats.dukungan_politik >= 70 &&
-    network.skor_kekuatan_politik >= 66 &&
-    relasi.atasan >= 50
+    stats.dukungan_politik >= req.minPol &&
+    network.skor_kekuatan_politik >= req.minPower &&
+    relasi.atasan >= req.minAtasan
   );
 }

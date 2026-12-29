@@ -12,7 +12,11 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { computePoliticalNetwork, canUsePoliticalOverride } from '../data/politicalNetwork';
+import {
+  computePoliticalNetwork,
+  canUsePoliticalOverride,
+  getPoliticalOverrideRequirements,
+} from '../data/politicalNetwork';
 import { MATRA_META, normalizeMatra } from '../data/matraProfile';
 import type {
   DukunganPolitikSummary,
@@ -193,10 +197,14 @@ export function PoliticalSupportModal({
 
   if (!open) return null;
 
+  const overrideReq = getPoliticalOverrideRequirements(rankIndex);
   const politicalOverrideActive = canUsePoliticalOverride({
     stats: statistik,
     relasi,
     network,
+    korupsiCount,
+    nepotismeCount,
+    rankIndex,
   });
 
   const isHostileToPublic = network.kepercayaan_masyarakat < 35;
@@ -533,7 +541,7 @@ export function PoliticalSupportModal({
                   <div className="text-[11px] text-[#c3cbc4]">
                     {politicalOverrideActive
                       ? `Status: Koalisi Mampu Menembus Pangkat ${matraMeta.panglimaBintangEmpat}`
-                      : 'Target Patronase: Min. 66/100 (POL ≥ 70, Atasan ≥ 50)'}
+                      : `Target Patronase: Koalisi ≥ ${overrideReq.minPower}, POL ≥ ${overrideReq.minPol}, Atasan ≥ ${overrideReq.minAtasan}`}
                   </div>
                 </div>
 
@@ -668,11 +676,8 @@ export function PoliticalSupportModal({
                             : 'Jalur Patronase Politik Siap Dipakai'}
                     </div>
                     <p>
-                      Kenaikan pangkat hingga {matraMeta.panglimaBintangEmpat} Bintang Empat tidak hanya terbuka lewat jalur
-                      integritas murni. Bila pendukung dari pengusaha, fraksi parlemen, dan atasan
-                      cukup kuat (POL ≥ 70, Kekuatan Koalisi ≥ 66, Atasan ≥ 50), karier tetap dapat
-                      melaju—tetapi transaksi kotor dan nepotisme membuat Anda dibenci masyarakat dan
-                      kehilangan kehormatan di mata prajurit bawah.
+                      Kenaikan pangkat hingga {matraMeta.panglimaBintangEmpat} Bintang Empat menuntut kecerdasan, integritas, dan dukungan politik yang kuat. Bila dukungan pengusaha, fraksi parlemen, dan atasan
+                      sangat solid (POL ≥ {overrideReq.minPol}, Kekuatan Koalisi ≥ {overrideReq.minPower}, Atasan ≥ {overrideReq.minAtasan}, INT ≥ {overrideReq.minInt}, TAK ≥ {overrideReq.minTak}, maks. {overrideReq.maxKorupsi} korupsi), koalisi elit dapat membantu promosi—namun skandal berat tetap menggugurkan karier dan merusak nama baik di mata masyarakat serta prajurit.
                     </p>
                   </div>
                 </section>
@@ -751,12 +756,12 @@ export function PoliticalSupportModal({
               <section className="rounded-lg border border-white/10 bg-[#101513] p-4 flex items-start gap-3 text-xs text-[#b7c1b9] leading-relaxed">
                 <CheckCircle2 className="w-4 h-4 text-[#7be0ab] shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-semibold text-[#eceee9]">Dua Jalan Menuju Bintang Empat:</span>{' '}
-                  (1) <span className="text-[#7be0ab] font-medium">Jalur Integritas</span> dengan
-                  menjaga rata-rata ≥ 76 dan Integritas ≥ 68 untuk dicintai rakyat &amp; prajurit, atau
-                  (2) <span className="text-[#e4c26f] font-medium">Jalur Patronase Politik</span> dengan
-                  mengamankan dukungan Pengusaha, Parlemen, dan Atasan (POL ≥ 70, Kekuatan Koalisi ≥ 66,
-                  Atasan ≥ 50) meski berstatus musuh publik dan bawahan.
+                  <span className="font-semibold text-[#eceee9]">Standar Ketat Menuju Bintang Empat:</span>{' '}
+                  (1) <span className="text-[#7be0ab] font-medium">Jalur Merit Utama</span> menuntut
+                  rata-rata ≥ 88, pilar terendah ≥ 74, INT ≥ 82, TAK ≥ 80, LOY ≥ 76, POL ≥ 76, Atasan ≥ 82,
+                  Publik ≥ 70, dan bersih dari korupsi (0 catatan), atau{' '}
+                  (2) <span className="text-[#e4c26f] font-medium">Jalur Patronase Elit</span> (sangat selektif:
+                  POL ≥ 82, Koalisi ≥ 78, Atasan ≥ 70, INT ≥ 55, TAK ≥ 60, maks. 1 korupsi &amp; 2 nepotisme).
                 </div>
               </section>
             </div>

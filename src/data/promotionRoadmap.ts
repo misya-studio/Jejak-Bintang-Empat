@@ -1,5 +1,82 @@
-import { RANK_LADDER, type MatraTNI, type RelasiKomando, type StatistikPemain } from '../types/game';
+import type {
+  DukunganPolitikSummary,
+  MatraTNI,
+  RelasiKomando,
+  StatistikPemain,
+} from '../types/game';
+import { RANK_LADDER } from '../types/game';
 import { getMatraRankLadder, getMatraRivals, normalizeMatra } from './matraProfile';
+
+export type SelectionDifficultyTier =
+  | 'Dasar'
+  | 'Menengah'
+  | 'Ketat'
+  | 'Sangat Ketat'
+  | 'Elit Nasional'
+  | 'Seleksi Puncak';
+
+export interface RankDifficultyProfile {
+  tier: SelectionDifficultyTier;
+  gainFactor: number;
+  penaltyFactor: number;
+  criticalFloor: number;
+  relationPenaltyFactor: number;
+}
+
+export function getRankDifficultyProfile(rankIndex: number): RankDifficultyProfile {
+  if (rankIndex >= 12) {
+    return {
+      tier: 'Seleksi Puncak',
+      gainFactor: 0.56,
+      penaltyFactor: 1.85,
+      criticalFloor: 20,
+      relationPenaltyFactor: 1.45,
+    };
+  }
+  if (rankIndex >= 10) {
+    return {
+      tier: 'Elit Nasional',
+      gainFactor: 0.64,
+      penaltyFactor: 1.65,
+      criticalFloor: 20,
+      relationPenaltyFactor: 1.35,
+    };
+  }
+  if (rankIndex >= 8) {
+    return {
+      tier: 'Sangat Ketat',
+      gainFactor: 0.72,
+      penaltyFactor: 1.45,
+      criticalFloor: 18,
+      relationPenaltyFactor: 1.25,
+    };
+  }
+  if (rankIndex >= 6) {
+    return {
+      tier: 'Ketat',
+      gainFactor: 0.80,
+      penaltyFactor: 1.25,
+      criticalFloor: 16,
+      relationPenaltyFactor: 1.15,
+    };
+  }
+  if (rankIndex >= 4) {
+    return {
+      tier: 'Menengah',
+      gainFactor: 0.90,
+      penaltyFactor: 1.12,
+      criticalFloor: 15,
+      relationPenaltyFactor: 1.05,
+    };
+  }
+  return {
+    tier: 'Dasar',
+    gainFactor: 1.0,
+    penaltyFactor: 1.0,
+    criticalFloor: 15,
+    relationPenaltyFactor: 1.0,
+  };
+}
 
 export interface PromotionStageSpec {
   stepId: string;
@@ -13,6 +90,7 @@ export interface PromotionStageSpec {
   peranDanTugas: string;
   wilayahUmum: string;
   jalurPercepatan?: string;
+  tingkatSeleksi: SelectionDifficultyTier;
   minAvg: number;
   minStat: number;
   minInt?: number;
@@ -20,6 +98,11 @@ export interface PromotionStageSpec {
   minLoy?: number;
   minPol?: number;
   minAtasan: number;
+  minSejawat?: number;
+  minBawahan?: number;
+  minMasyarakat?: number;
+  maxKorupsi?: number;
+  maxNepotisme?: number;
 }
 
 export const PROMOTION_SPECS: PromotionStageSpec[] = [
@@ -34,6 +117,7 @@ export const PROMOTION_SPECS: PromotionStageSpec[] = [
     peranDanTugas:
       'Pembentukan karakter dasar keprajuritan, ketahanan fisik, dan solidaritas barak di Lembah Tidar.',
     wilayahUmum: 'Akademi Militer, Magelang',
+    tingkatSeleksi: 'Dasar',
     minAvg: 0,
     minStat: 0,
     minAtasan: 0,
@@ -49,9 +133,10 @@ export const PROMOTION_SPECS: PromotionStageSpec[] = [
     peranDanTugas:
       'Memimpin regu taruna dalam latihan hutan berganda, navigasi malam, dan disiplin lapangan.',
     wilayahUmum: 'Hutan Latihan Sanggabuana, Jawa Barat',
-    minAvg: 42,
-    minStat: 25,
-    minAtasan: 28,
+    tingkatSeleksi: 'Dasar',
+    minAvg: 44,
+    minStat: 28,
+    minAtasan: 34,
   },
   {
     stepId: 'sermatutar',
@@ -64,9 +149,10 @@ export const PROMOTION_SPECS: PromotionStageSpec[] = [
     peranDanTugas:
       'Menyelesaikan kajian strategi akhir dan menentukan penempatan satuan tempur atau staf awal.',
     wilayahUmum: 'Akademi Militer, Magelang',
-    minAvg: 42,
-    minStat: 25,
-    minAtasan: 28,
+    tingkatSeleksi: 'Dasar',
+    minAvg: 46,
+    minStat: 30,
+    minAtasan: 38,
   },
   {
     stepId: 'letda',
@@ -79,9 +165,10 @@ export const PROMOTION_SPECS: PromotionStageSpec[] = [
     peranDanTugas:
       'Memimpin langsung 30–40 prajurit peleton, menjaga inventaris gudang tempur, dan mengamankan pos perbatasan.',
     wilayahUmum: 'Karawang, Jawa Barat -> Perbatasan Nunukan / Atambua NTT',
-    minAvg: 45,
-    minStat: 30,
-    minAtasan: 28,
+    tingkatSeleksi: 'Dasar',
+    minAvg: 48,
+    minStat: 32,
+    minAtasan: 42,
   },
   {
     stepId: 'lettu',
@@ -95,9 +182,12 @@ export const PROMOTION_SPECS: PromotionStageSpec[] = [
       'Mengendalikan kompi tempur dan pembinaan teritorial pada operasi penanggulangan bencana dan distribusi logistik.',
     wilayahUmum: 'Pidie, Aceh -> Puncak Jaya / Sektor Operasi Binter',
     jalurPercepatan: 'Operasi pemulihan cepat & aman di Aceh dapat memicu percepatan menuju Kapten.',
-    minAvg: 48,
-    minStat: 30,
-    minAtasan: 28,
+    tingkatSeleksi: 'Menengah',
+    minAvg: 54,
+    minStat: 36,
+    minTak: 44,
+    minLoy: 42,
+    minAtasan: 46,
   },
   {
     stepId: 'kapten',
@@ -111,9 +201,13 @@ export const PROMOTION_SPECS: PromotionStageSpec[] = [
       'Mengelola rencana latihan batalyon, menjaga transparansi anggaran, dan bersaing masuk seleksi Seskoad.',
     wilayahUmum: 'Markas Batalyon & Seskoad Bandung',
     jalurPercepatan: 'Prestasi operasi Aceh atau jalur koneksi elit Seskoad.',
-    minAvg: 52,
-    minStat: 34,
-    minAtasan: 28,
+    tingkatSeleksi: 'Menengah',
+    minAvg: 60,
+    minStat: 42,
+    minInt: 52,
+    minTak: 50,
+    minAtasan: 50,
+    minSejawat: 42,
   },
   {
     stepId: 'mayor',
@@ -127,10 +221,15 @@ export const PROMOTION_SPECS: PromotionStageSpec[] = [
       'Mengendalikan operasi taktis pembebasan sandera dan memastikan kesiapan helikopter evakuasi tanpa mark-up.',
     wilayahUmum: 'Wamena, Papua Pegunungan -> Sektor Khusus',
     jalurPercepatan: 'Keberhasilan misi senyap & pembebasan sandera mempercepat promosi ke Letkol.',
-    minAvg: 56,
-    minStat: 36,
-    minTak: 45,
-    minAtasan: 28,
+    tingkatSeleksi: 'Ketat',
+    minAvg: 66,
+    minStat: 46,
+    minInt: 58,
+    minTak: 56,
+    minLoy: 52,
+    minAtasan: 54,
+    minSejawat: 46,
+    minBawahan: 46,
   },
   {
     stepId: 'letkol',
@@ -143,10 +242,19 @@ export const PROMOTION_SPECS: PromotionStageSpec[] = [
     peranDanTugas:
       'Memimpin penuh 650+ prajurit batalyon serta menjaga netralitas TNI pada pilkada dan sengketa lahan strategis.',
     wilayahUmum: 'Makassar / Wilayah Ekonomi Strategis -> Audit Irjen',
-    minAvg: 60,
-    minStat: 38,
-    minInt: 48,
-    minAtasan: 28,
+    tingkatSeleksi: 'Ketat',
+    minAvg: 71,
+    minStat: 50,
+    minInt: 62,
+    minTak: 60,
+    minLoy: 56,
+    minPol: 50,
+    minAtasan: 58,
+    minSejawat: 50,
+    minBawahan: 50,
+    minMasyarakat: 48,
+    maxKorupsi: 1,
+    maxNepotisme: 2,
   },
   {
     stepId: 'kolonel',
@@ -161,10 +269,19 @@ export const PROMOTION_SPECS: PromotionStageSpec[] = [
     wilayahUmum: 'Kemhan, Istana Negara, & Brigade Elit',
     jalurPercepatan:
       'Pilihan Ajudan Presiden RI, Danbrig Prestasi Militer, atau Konsorsium Elit membuka jalur percepatan hingga KASAD usia awal 50-an & Panglima 54–55 thn.',
-    minAvg: 64,
-    minStat: 40,
-    minInt: 52,
-    minAtasan: 28,
+    tingkatSeleksi: 'Sangat Ketat',
+    minAvg: 75,
+    minStat: 55,
+    minInt: 66,
+    minTak: 64,
+    minLoy: 60,
+    minPol: 55,
+    minAtasan: 62,
+    minSejawat: 54,
+    minBawahan: 54,
+    minMasyarakat: 52,
+    maxKorupsi: 1,
+    maxNepotisme: 2,
   },
   {
     stepId: 'brigjen',
@@ -177,11 +294,19 @@ export const PROMOTION_SPECS: PromotionStageSpec[] = [
     peranDanTugas:
       'Memimpin komando operasi gabungan siber, mengawal proyek konstruksi markas, dan menjaga meritokrasi promosi perwira.',
     wilayahUmum: 'Surabaya (Kodam V) / Wilayah Strategis Nasional',
-    minAvg: 68,
-    minStat: 42,
-    minInt: 56,
-    minTak: 54,
-    minAtasan: 28,
+    tingkatSeleksi: 'Sangat Ketat',
+    minAvg: 79,
+    minStat: 60,
+    minInt: 70,
+    minTak: 68,
+    minLoy: 64,
+    minPol: 60,
+    minAtasan: 66,
+    minSejawat: 58,
+    minBawahan: 58,
+    minMasyarakat: 56,
+    maxKorupsi: 1,
+    maxNepotisme: 1,
   },
   {
     stepId: 'mayjen',
@@ -194,11 +319,19 @@ export const PROMOTION_SPECS: PromotionStageSpec[] = [
     peranDanTugas:
       'Mengendalikan komando teritorial provinsi dalam penanggulangan bencana besar, konflik PSN, dan uji kelayakan KPK/Irjen.',
     wilayahUmum: 'Medan / Jakarta & Uji Kepatutan Mabes',
-    minAvg: 72,
-    minStat: 45,
-    minInt: 60,
-    minLoy: 56,
-    minAtasan: 28,
+    tingkatSeleksi: 'Elit Nasional',
+    minAvg: 82,
+    minStat: 64,
+    minInt: 74,
+    minTak: 72,
+    minLoy: 68,
+    minPol: 64,
+    minAtasan: 70,
+    minSejawat: 62,
+    minBawahan: 62,
+    minMasyarakat: 60,
+    maxKorupsi: 1,
+    maxNepotisme: 1,
   },
   {
     stepId: 'letjen',
@@ -211,11 +344,19 @@ export const PROMOTION_SPECS: PromotionStageSpec[] = [
     peranDanTugas:
       'Memimpin satuan strategis Kostrad & Mabesad, mengawal pengadaan triliunan, serta bersaing melawan Kasum AD menuju kursi KASAD.',
     wilayahUmum: 'Mabesad & Kostrad, Jakarta Pusat',
-    minAvg: 75,
-    minStat: 48,
-    minInt: 62,
-    minPol: 50,
-    minAtasan: 28,
+    tingkatSeleksi: 'Elit Nasional',
+    minAvg: 84,
+    minStat: 68,
+    minInt: 76,
+    minTak: 74,
+    minLoy: 70,
+    minPol: 68,
+    minAtasan: 74,
+    minSejawat: 66,
+    minBawahan: 66,
+    minMasyarakat: 64,
+    maxKorupsi: 1,
+    maxNepotisme: 1,
   },
   {
     stepId: 'kasad',
@@ -230,11 +371,19 @@ export const PROMOTION_SPECS: PromotionStageSpec[] = [
       'Memimpin penuh TNI Angkatan Darat, mengatasi sabotase internal, serta bertarung memperebutkan anggaran melawan KSAL (AL) dan KSAU (AU).',
     wilayahUmum: 'Markas Besar TNI Angkatan Darat (Mabesad), Jakarta',
     jalurPercepatan: 'Dengan jalur percepatan penuh (Ajudan Gubernur/Presiden + Prestasi Militer), KASAD dapat diraih pada usia 51–52 tahun.',
-    minAvg: 76,
-    minStat: 50,
-    minInt: 64,
-    minPol: 54,
-    minAtasan: 28,
+    tingkatSeleksi: 'Seleksi Puncak',
+    minAvg: 86,
+    minStat: 70,
+    minInt: 78,
+    minTak: 76,
+    minLoy: 72,
+    minPol: 72,
+    minAtasan: 78,
+    minSejawat: 68,
+    minBawahan: 68,
+    minMasyarakat: 66,
+    maxKorupsi: 0,
+    maxNepotisme: 1,
   },
   {
     stepId: 'wakil_panglima',
@@ -248,11 +397,19 @@ export const PROMOTION_SPECS: PromotionStageSpec[] = [
     peranDanTugas:
       'Mengendalikan koordinasi operasi tri-matra (AD, AL, AU) di Cilangkap sekaligus bertarung langsung melawan KSAL dan KSAU menuju kursi Panglima TNI.',
     wilayahUmum: 'Mabes TNI Cilangkap & Senayan, Jakarta',
-    minAvg: 77,
-    minStat: 50,
-    minInt: 64,
-    minTak: 58,
-    minAtasan: 32,
+    tingkatSeleksi: 'Seleksi Puncak',
+    minAvg: 87,
+    minStat: 72,
+    minInt: 80,
+    minTak: 78,
+    minLoy: 74,
+    minPol: 74,
+    minAtasan: 80,
+    minSejawat: 70,
+    minBawahan: 70,
+    minMasyarakat: 68,
+    maxKorupsi: 0,
+    maxNepotisme: 1,
   },
   {
     stepId: 'panglima_tni',
@@ -267,11 +424,19 @@ export const PROMOTION_SPECS: PromotionStageSpec[] = [
       'Pucuk pimpinan tertinggi seluruh Matra Darat, Laut, dan Udara di Istana Negara setelah menundukkan persaingan KSAL dan KSAU.',
     wilayahUmum: 'Istana Negara & Mabes TNI Cilangkap, Jakarta',
     jalurPercepatan: 'Akumulasi 3–4 tahun percepatan membawa pelantikan Panglima TNI lebih awal pada usia 54–55 tahun.',
-    minAvg: 78,
-    minStat: 52,
-    minInt: 70,
-    minTak: 62,
-    minAtasan: 32,
+    tingkatSeleksi: 'Seleksi Puncak',
+    minAvg: 88,
+    minStat: 74,
+    minInt: 82,
+    minTak: 80,
+    minLoy: 76,
+    minPol: 76,
+    minAtasan: 82,
+    minSejawat: 72,
+    minBawahan: 72,
+    minMasyarakat: 70,
+    maxKorupsi: 0,
+    maxNepotisme: 1,
   },
 ];
 
@@ -610,6 +775,8 @@ export function getNextPromotionTarget(params: {
   stats: StatistikPemain;
   relasi: RelasiKomando;
   korupsiCount: number;
+  nepotismeCount?: number;
+  network?: DukunganPolitikSummary;
   promosiTerhambat?: boolean;
 }): {
   currentSpec: PromotionStageSpec;
@@ -617,7 +784,17 @@ export function getNextPromotionTarget(params: {
   checks: RequirementCheck[];
   allMet: boolean;
 } {
-  const { currentPangkat, jabatan = '', matra = 'TNI AD', stats, relasi, korupsiCount, promosiTerhambat } = params;
+  const {
+    currentPangkat,
+    jabatan = '',
+    matra = 'TNI AD',
+    stats,
+    relasi,
+    korupsiCount,
+    nepotismeCount = 0,
+    network,
+    promosiTerhambat,
+  } = params;
   const normalized = currentPangkat.toLowerCase();
   const jobLower = jabatan.toLowerCase();
   const resolvedMatra = normalized.includes('laksamana') || normalized.includes('laks')
@@ -730,7 +907,7 @@ export function getNextPromotionTarget(params: {
 
   if (nextSpec.minInt !== undefined) {
     checks.push({
-      label: 'Syarat Khusus Integritas (INT)',
+      label: 'Syarat Integritas (INT)',
       currentText: `${stats.integritas}/100`,
       requiredText: `Min. ${nextSpec.minInt}`,
       met: stats.integritas >= nextSpec.minInt,
@@ -738,7 +915,7 @@ export function getNextPromotionTarget(params: {
   }
   if (nextSpec.minTak !== undefined) {
     checks.push({
-      label: 'Syarat Khusus Taktis (TAK)',
+      label: 'Syarat Kecerdasan & Taktis (TAK)',
       currentText: `${stats.kemampuan_taktis}/100`,
       requiredText: `Min. ${nextSpec.minTak}`,
       met: stats.kemampuan_taktis >= nextSpec.minTak,
@@ -746,7 +923,7 @@ export function getNextPromotionTarget(params: {
   }
   if (nextSpec.minLoy !== undefined) {
     checks.push({
-      label: 'Syarat Khusus Loyalitas (LOY)',
+      label: 'Syarat Loyalitas Pasukan (LOY)',
       currentText: `${stats.loyalitas_pasukan}/100`,
       requiredText: `Min. ${nextSpec.minLoy}`,
       met: stats.loyalitas_pasukan >= nextSpec.minLoy,
@@ -754,20 +931,53 @@ export function getNextPromotionTarget(params: {
   }
   if (nextSpec.minPol !== undefined) {
     checks.push({
-      label: 'Syarat Khusus Dukungan Elit (POL)',
+      label: 'Syarat Dukungan Politik (POL)',
       currentText: `${stats.dukungan_politik}/100`,
       requiredText: `Min. ${nextSpec.minPol}`,
       met: stats.dukungan_politik >= nextSpec.minPol,
     });
   }
-
-  if (nextSpec.rankIndex >= 9) {
-    const cleanAudit = !(korupsiCount >= 3 && stats.integritas < (nextSpec.rankIndex === 12 ? 65 : 60));
+  if (nextSpec.minSejawat !== undefined) {
     checks.push({
-      label: 'Rekam Jejak Audit Perwira Tinggi',
+      label: 'Soliditas Rekan Sejawat / Letting',
+      currentText: `${relasi.sejawat}/100`,
+      requiredText: `Min. ${nextSpec.minSejawat}`,
+      met: relasi.sejawat >= nextSpec.minSejawat,
+    });
+  }
+  if (nextSpec.minBawahan !== undefined) {
+    checks.push({
+      label: 'Kepercayaan Bawahan Lapangan',
+      currentText: `${relasi.bawahan}/100`,
+      requiredText: `Min. ${nextSpec.minBawahan}`,
+      met: relasi.bawahan >= nextSpec.minBawahan,
+    });
+  }
+  if (nextSpec.minMasyarakat !== undefined && network) {
+    checks.push({
+      label: 'Kepercayaan Masyarakat / Publik',
+      currentText: `${network.kepercayaan_masyarakat}/100`,
+      requiredText: `Min. ${nextSpec.minMasyarakat}`,
+      met: network.kepercayaan_masyarakat >= nextSpec.minMasyarakat,
+    });
+  }
+  if (nextSpec.maxKorupsi !== undefined) {
+    checks.push({
+      label: 'Rekam Jejak Audit & Bebas Korupsi',
       currentText: korupsiCount === 0 ? 'Bersih (0 catatan)' : `${korupsiCount} catatan`,
-      requiredText: 'Bebas akumulasi skandal korupsi',
-      met: cleanAudit,
+      requiredText:
+        nextSpec.maxKorupsi === 0
+          ? 'Wajib 0 catatan'
+          : `Maks. ${nextSpec.maxKorupsi} catatan`,
+      met: korupsiCount <= nextSpec.maxKorupsi,
+    });
+  }
+  if (nextSpec.maxNepotisme !== undefined) {
+    checks.push({
+      label: 'Rekam Jejak Meritokrasi (Nepotisme)',
+      currentText: nepotismeCount === 0 ? 'Bersih (0 catatan)' : `${nepotismeCount} catatan`,
+      requiredText: `Maks. ${nextSpec.maxNepotisme} catatan`,
+      met: nepotismeCount <= nextSpec.maxNepotisme,
     });
   }
 

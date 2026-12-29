@@ -24,7 +24,13 @@ import {
 import {
   canUsePoliticalOverride,
   computePoliticalNetwork,
+  getPoliticalOverrideRequirements,
 } from './politicalNetwork';
+import {
+  getRankDifficultyProfile,
+  PROMOTION_SPECS,
+  type PromotionStageSpec,
+} from './promotionRoadmap';
 import {
   buildBranchStageOverlay,
   getActiveBranchSummary,
@@ -3524,41 +3530,51 @@ interface PromotionEvaluation {
   usedPoliticalOverride?: boolean;
 }
 
-function getRankThreshold(targetRankIdx: number): {
-  minAvg: number;
-  minStat: number;
-  minInt?: number;
-  minTak?: number;
-  minLoy?: number;
-  minPol?: number;
-} {
-  switch (targetRankIdx) {
-    case 1:
-    case 2:
-      return { minAvg: 42, minStat: 25 };
-    case 3:
-      return { minAvg: 45, minStat: 30 };
-    case 4:
-      return { minAvg: 48, minStat: 30 };
-    case 5:
-      return { minAvg: 52, minStat: 34 };
-    case 6:
-      return { minAvg: 56, minStat: 36, minTak: 45 };
-    case 7:
-      return { minAvg: 60, minStat: 38, minInt: 48 };
-    case 8:
-      return { minAvg: 64, minStat: 40, minInt: 52 };
-    case 9:
-      return { minAvg: 68, minStat: 42, minInt: 56, minTak: 54 };
-    case 10:
-      return { minAvg: 72, minStat: 45, minInt: 60, minLoy: 56 };
-    case 11:
-      return { minAvg: 75, minStat: 48, minInt: 62, minPol: 50 };
-    case 12:
-      return { minAvg: 76, minStat: 50, minInt: 64, minPol: 54 };
-    default:
-      return { minAvg: 45, minStat: 28 };
+function getRankThreshold(targetRankIdx: number): PromotionStageSpec {
+  const clamped = Math.max(1, Math.min(14, targetRankIdx));
+  return PROMOTION_SPECS[clamped] ?? PROMOTION_SPECS[3];
+}
+
+function scaleStatDeltaForRank(
+  rawDelta: number,
+  currentStat: number,
+  rankIndex: number,
+): number {
+  if (rawDelta === 0) return 0;
+  const profile = getRankDifficultyProfile(rankIndex);
+  if (rawDelta > 0) {
+    const statTaper =
+      currentStat >= 88
+        ? 0.45
+        : currentStat >= 78
+          ? 0.65
+          : currentStat >= 68
+            ? 0.82
+            : 1.0;
+    return Math.max(1, Math.round(rawDelta * profile.gainFactor * statTaper));
   }
+  return Math.round(rawDelta * profile.penaltyFactor);
+}
+
+function scaleRelasiDeltasForRank(
+  rawRelasi: RelasiKomando,
+  rankIndex: number,
+): RelasiKomando {
+  const profile = getRankDifficultyProfile(rankIndex);
+  const scaleOne = (val: number) => {
+    if (val < 0) {
+      return Math.max(-18, Math.round(val * profile.relationPenaltyFactor));
+    }
+    if (val > 0 && rankIndex >= 8) {
+      return Math.max(1, Math.round(val * (rankIndex >= 11 ? 0.8 : 0.9)));
+    }
+    return val;
+  };
+  return {
+    atasan: scaleOne(rawRelasi.atasan),
+    sejawat: scaleOne(rawRelasi.sejawat),
+    bawahan: scaleOne(rawRelasi.bawahan),
+  };
 }
 
 function computeRelasiDeltas(params: {
@@ -3732,6 +3748,7 @@ function evaluateTransitionPromotion(params: {
     network,
     korupsiCount,
     nepotismeCount,
+    rankIndex: currentRankIndex,
   });
 
   const currentRankName = getMatraRankName(currentRankIndex, activeMatra);
@@ -3799,21 +3816,65 @@ function evaluateTransitionPromotion(params: {
     };
   }
 
-  // Heavy corruption exposure at high ranks blocks Pati promotion unless political patronage overrides it
+  // Heavy corruption exposure at high ranks blocks Pamen/Pati promotion
+  const candidateReq = getRankThreshold(candidateRankIndex);
   if (
-    candidateRankIndex >= 9 &&
-    korupsiCount >= 3 &&
-    (stats.integritas < 60 || korupsiCount >= 5) &&
-    !politicalOverride
+    candidateReq.maxKorupsi !== undefined &&
+    korupsiCount > candidateReq.maxKorupsi &&
+    !(politicalOverride && candidateRankIndex <= 9 && korupsiCount <= 1)
   ) {
     const intendedName = getMatraRankName(candidateRankIndex, activeMatra);
     return {
       nextRankIndex: currentRankIndex,
       promosiTerhambat: true,
       promotionStatus: 'BLOCKED',
-      promotionMessage: `Audit rekam jejak menemukan akumulasi indikasi korupsi sehingga Dewan Kepangkatan menahan promosi Anda menuju ${intendedName}.`,
+      promotionMessage: `Audit rekam jejak menemukan ${korupsiCount} catatan penyimpangan (batas maks. ${candidateReq.maxKorupsi}) sehingga Dewan Kepangkatan menahan promosi Anda menuju ${intendedName}.`,
     };
   }
+
+  const evalSpecChecks = (req: PromotionStageSpec): string[] => {
+    const missing: string[] = [];
+    if (avg < req.minAvg) {
+      missing.push(`rata-rata min. ${req.minAvg} (saat ini ${Math.round(avg)})`);
+    }
+    if (minStat < req.minStat) {
+      missing.push(`pilar terendah min. ${req.minStat}`);
+    }
+    if (req.minInt !== undefined && stats.integritas < req.minInt) {
+      missing.push(`Integritas min. ${req.minInt}`);
+    }
+    if (req.minTak !== undefined && stats.kemampuan_taktis < req.minTak) {
+      missing.push(`Taktis min. ${req.minTak}`);
+    }
+    if (req.minLoy !== undefined && stats.loyalitas_pasukan < req.minLoy) {
+      missing.push(`Loyalitas min. ${req.minLoy}`);
+    }
+    if (req.minPol !== undefined && stats.dukungan_politik < req.minPol) {
+      missing.push(`Politik min. ${req.minPol}`);
+    }
+    if (relasi.atasan < req.minAtasan) {
+      missing.push(`Atasan min. ${req.minAtasan}`);
+    }
+    if (req.minSejawat !== undefined && relasi.sejawat < req.minSejawat) {
+      missing.push(`Sejawat min. ${req.minSejawat}`);
+    }
+    if (req.minBawahan !== undefined && relasi.bawahan < req.minBawahan) {
+      missing.push(`Bawahan min. ${req.minBawahan}`);
+    }
+    if (
+      req.minMasyarakat !== undefined &&
+      network.kepercayaan_masyarakat < req.minMasyarakat
+    ) {
+      missing.push(`Kepercayaan Publik min. ${req.minMasyarakat}`);
+    }
+    if (req.maxKorupsi !== undefined && korupsiCount > req.maxKorupsi) {
+      missing.push(`Korupsi maks. ${req.maxKorupsi} catatan`);
+    }
+    if (req.maxNepotisme !== undefined && nepotismeCount > req.maxNepotisme) {
+      missing.push(`Nepotisme maks. ${req.maxNepotisme} catatan`);
+    }
+    return missing;
+  };
 
   if (!wantsPromotion) {
     // Handle position promotion from KASAD/KASAL/KSAU/Kabareskrim (2056) -> Wakil Panglima TNI / Wakapolri (2057) on rankIndex 12
@@ -3829,14 +3890,10 @@ function evaluateTransitionPromotion(params: {
         ? 'Kabareskrim / Pimpinan Teras Polri'
         : matraMeta.kepalaStafSingkat;
 
-      const meetsWakilMerit =
-        avg >= 77 &&
-        minStat >= 50 &&
-        stats.integritas >= 64 &&
-        stats.kemampuan_taktis >= 58 &&
-        relasi.atasan >= 32;
+      const deputySpec = PROMOTION_SPECS[13];
+      const deputyMissing = evalSpecChecks(deputySpec);
 
-      if (meetsWakilMerit) {
+      if (deputyMissing.length === 0) {
         return {
           nextRankIndex: 12,
           promosiTerhambat: false,
@@ -3844,20 +3901,25 @@ function evaluateTransitionPromotion(params: {
           promotionMessage: `Penugasan sebagai ${prevRoleLabel} tuntas cemerlang! Presiden menunjuk Anda sebagai ${deputyTitle} di ${deputyLocation}, mengungguli penolakan awal blok ${matraRivals.summaryLabel}.`,
         };
       }
-      if (politicalOverride && stats.kemampuan_taktis >= 28) {
+      if (
+        politicalOverride &&
+        stats.integritas >= 55 &&
+        stats.kemampuan_taktis >= 62 &&
+        korupsiCount <= 1
+      ) {
         return {
           nextRankIndex: 12,
           promosiTerhambat: false,
           promotionStatus: 'PROMOTED',
           usedPoliticalOverride: true,
-          promotionMessage: `Koalisi pendukung politik (${network.skor_kekuatan_politik}/100) mengantarkan Anda menduduki kursi ${deputyTitle} di ${deputyLocation} meski dibayangi kecaman "${network.status_masyarakat}".`,
+          promotionMessage: `Koalisi pendukung politik (${network.skor_kekuatan_politik}/100) mengantarkan Anda menduduki kursi ${deputyTitle} di ${deputyLocation} meski masih dibayangi sorotan "${network.status_masyarakat}".`,
         };
       }
       return {
         nextRankIndex: 12,
         promosiTerhambat: true,
         promotionStatus: 'BLOCKED',
-        promotionMessage: `Manuver lobi ${matraRivals.summaryLabel} serta syarat ${deputyTitle} (rata-rata ≥ 77, INT ≥ 64, TAK ≥ 58) belum terlampaui; promosi jabatan Anda ke ${deputyTitle} tertahan.`,
+        promotionMessage: `Seleksi ${deputyTitle} sangat ketat! Syarat belum terpenuhi: ${deputyMissing.join(', ')}.`,
       };
     }
 
@@ -3869,26 +3931,10 @@ function evaluateTransitionPromotion(params: {
     };
   }
 
-  // Low superior approval (< 28) blocks recommendation at year boundary
-  if (wantsPromotion && relasi.atasan < 28) {
-    const intendedName = getMatraRankName(candidateRankIndex, activeMatra);
-    return {
-      nextRankIndex: currentRankIndex,
-      promosiTerhambat: true,
-      promotionStatus: 'BLOCKED',
-      promotionMessage: `Persetujuan Atasan Langsung terlalu rendah (${relasi.atasan}/100) sehingga surat rekomendasi kenaikan pangkat menuju ${intendedName} ditahan.`,
-    };
-  }
+  const req = candidateReq;
+  const missingParts = evalSpecChecks(req);
 
-  const req = getRankThreshold(candidateRankIndex);
-  const meetsAvg = avg >= req.minAvg;
-  const meetsMin = minStat >= req.minStat;
-  const meetsInt = req.minInt === undefined || stats.integritas >= req.minInt;
-  const meetsTak = req.minTak === undefined || stats.kemampuan_taktis >= req.minTak;
-  const meetsLoy = req.minLoy === undefined || stats.loyalitas_pasukan >= req.minLoy;
-  const meetsPol = req.minPol === undefined || stats.dukungan_politik >= req.minPol;
-
-  if (meetsAvg && meetsMin && meetsInt && meetsTak && meetsLoy && meetsPol) {
+  if (missingParts.length === 0) {
     const nextRankName = getMatraRankName(candidateRankIndex, activeMatra);
     return {
       nextRankIndex: candidateRankIndex,
@@ -3896,36 +3942,33 @@ function evaluateTransitionPromotion(params: {
       promotionStatus: acceleratesPromotion ? 'ACCELERATED' : 'PROMOTED',
       promotionMessage: acceleratesPromotion
         ? `Jalur Percepatan Karier meluluskan promosi Anda dari ${currentRankName} menjadi ${nextRankName}!`
-        : `Evaluasi 3 kasus tahun ${currentStage.tahun_dinas} lulus! Dewan Karier menyetujui kenaikan pangkat dari ${currentRankName} menjadi ${nextRankName}.`,
+        : `Seleksi ketat (${req.tingkatSeleksi}) tahun ${currentStage.tahun_dinas} lulus! Dewan Karier menyetujui kenaikan pangkat dari ${currentRankName} menjadi ${nextRankName}.`,
     };
   }
 
-  // Alternate Path: Political & Oligarchy Patronage pushes promotion despite low integrity/merit
-  if (politicalOverride && stats.kemampuan_taktis >= 28) {
+  // Alternate Path: Political Patronage pushes promotion ONLY with solid elite network AND competence/ethics floor
+  const overrideReq = getPoliticalOverrideRequirements(candidateRankIndex);
+  if (
+    politicalOverride &&
+    stats.integritas >= overrideReq.minInt &&
+    stats.kemampuan_taktis >= overrideReq.minTak
+  ) {
     const nextRankName = getMatraRankName(candidateRankIndex, activeMatra);
     return {
       nextRankIndex: candidateRankIndex,
       promosiTerhambat: false,
       promotionStatus: 'PROMOTED',
       usedPoliticalOverride: true,
-      promotionMessage: `Jaringan Pendukung Politik (Pengusaha, Elit Parlemen & Atasan · Kekuatan ${network.skor_kekuatan_politik}/100) memuluskan promosi Anda ke ${nextRankName} melalui jalur patronase, meski status publik Anda "${network.status_masyarakat}".`,
+      promotionMessage: `Jaringan Pendukung Politik (Kekuatan ${network.skor_kekuatan_politik}/100) memuluskan promosi Anda ke ${nextRankName} melalui jalur patronase elit, meski status publik Anda "${network.status_masyarakat}".`,
     };
   }
-
-  const missingParts: string[] = [];
-  if (!meetsAvg) missingParts.push(`rata-rata minimal ${req.minAvg} (saat ini ${Math.round(avg)})`);
-  if (!meetsMin) missingParts.push(`indikator terendah minimal ${req.minStat}`);
-  if (!meetsInt && req.minInt !== undefined) missingParts.push(`Integritas minimal ${req.minInt}`);
-  if (!meetsTak && req.minTak !== undefined) missingParts.push(`Taktis minimal ${req.minTak}`);
-  if (!meetsLoy && req.minLoy !== undefined) missingParts.push(`Loyalitas minimal ${req.minLoy}`);
-  if (!meetsPol && req.minPol !== undefined) missingParts.push(`Dukungan Politik minimal ${req.minPol}`);
 
   const intendedName = getMatraRankName(candidateRankIndex, activeMatra);
   return {
     nextRankIndex: currentRankIndex,
     promosiTerhambat: true,
     promotionStatus: 'BLOCKED',
-    promotionMessage: `Promosi ke ${intendedName} tertahan karena syarat penilaian belum terpenuhi (${missingParts.join(', ')}).`,
+    promotionMessage: `Promosi ke ${intendedName} (${req.tingkatSeleksi}) tertahan: ${missingParts.join(', ')}.`,
   };
 }
 
@@ -3995,10 +4038,9 @@ function buildFinalResult(
 
   const actualRank = getMatraRankName(state.rankIndex, activeMatra);
   const reachedFourStar = state.rankIndex >= 12;
-  const corruptionDisqualified =
-    state.korupsiCount >= 3 || (state.korupsiCount >= 2 && stats.integritas < 72);
+  const corruptionDisqualified = state.korupsiCount >= 2 || (state.korupsiCount >= 1 && stats.integritas < 78);
   const serialScandalDisqualified =
-    state.korupsiCount >= 5 || state.korupsiCount + state.nepotismeCount >= 7;
+    state.korupsiCount >= 2 || state.nepotismeCount >= 3 || state.korupsiCount + state.nepotismeCount >= 4;
 
   const finalNetwork = computePoliticalNetwork({
     stats,
@@ -4015,22 +4057,34 @@ function buildFinalResult(
     network: finalNetwork,
     korupsiCount: state.korupsiCount,
     nepotismeCount: state.nepotismeCount,
+    rankIndex: 12,
   });
 
+  const puncakSpec = PROMOTION_SPECS[14];
   const isMeritVictory =
     reachedFourStar &&
     !finalChoiceBlocked &&
     !corruptionDisqualified &&
-    avg >= 78 &&
-    stats.integritas >= 70 &&
-    stats.kemampuan_taktis >= 62 &&
-    minStat >= 52;
+    state.korupsiCount <= (puncakSpec.maxKorupsi ?? 0) &&
+    state.nepotismeCount <= (puncakSpec.maxNepotisme ?? 1) &&
+    avg >= puncakSpec.minAvg &&
+    minStat >= puncakSpec.minStat &&
+    stats.integritas >= (puncakSpec.minInt ?? 82) &&
+    stats.kemampuan_taktis >= (puncakSpec.minTak ?? 80) &&
+    stats.loyalitas_pasukan >= (puncakSpec.minLoy ?? 76) &&
+    stats.dukungan_politik >= (puncakSpec.minPol ?? 76) &&
+    state.relasi.atasan >= puncakSpec.minAtasan &&
+    state.relasi.sejawat >= (puncakSpec.minSejawat ?? 72) &&
+    state.relasi.bawahan >= (puncakSpec.minBawahan ?? 72) &&
+    finalNetwork.kepercayaan_masyarakat >= (puncakSpec.minMasyarakat ?? 70);
 
   const isPoliticalVictory =
     reachedFourStar &&
     !serialScandalDisqualified &&
     politicalOverride &&
-    (!finalChoiceBlocked || (finalChoiceTransactional && stats.dukungan_politik >= 74));
+    stats.integritas >= 55 &&
+    stats.kemampuan_taktis >= 62 &&
+    (!finalChoiceBlocked || (finalChoiceTransactional && stats.dukungan_politik >= 84));
 
   const isVictory = isMeritVictory || isPoliticalVictory;
 
@@ -4178,15 +4232,25 @@ function buildFinalResult(
     ? `pada usia ${finalUsia} tahun (masih ${BATAS_USIA_PENSIUN - finalUsia} tahun di bawah batas pensiun 58 tahun)`
     : `pada batas usia pensiun ${BATAS_USIA_PENSIUN} tahun`;
 
+  const weakestNotes: string[] = [];
+  if (stats.integritas < (puncakSpec.minInt ?? 82)) weakestNotes.push('integritas');
+  if (stats.kemampuan_taktis < (puncakSpec.minTak ?? 80)) weakestNotes.push('kecerdasan taktis');
+  if (stats.loyalitas_pasukan < (puncakSpec.minLoy ?? 76)) weakestNotes.push('loyalitas satuan');
+  if (stats.dukungan_politik < (puncakSpec.minPol ?? 76)) weakestNotes.push('kecakapan & dukungan politik');
+  if (state.relasi.atasan < puncakSpec.minAtasan) weakestNotes.push('dukungan pimpinan senior');
+  if (finalNetwork.kepercayaan_masyarakat < (puncakSpec.minMasyarakat ?? 70)) weakestNotes.push('kepercayaan publik');
+  const weaknessSummary =
+    weakestNotes.length > 0 ? weakestNotes.slice(0, 3).join(', ') : 'keseimbangan indikator akhir';
+
   const retirementReason = serialScandalDisqualified
-    ? `Akumulasi skandal berat (${state.korupsiCount} kasus korupsi dan ${state.nepotismeCount} kolusi) melampaui batas toleransi koalisi politik. Tekanan publik, KPK, dan media menggugurkan pencalonan ${puncakTitle} Anda dan mengantarkan ${rivalWinner}.`
+    ? `Akumulasi skandal (${state.korupsiCount} kasus korupsi dan ${state.nepotismeCount} kolusi) melampaui batas toleransi publik dan koalisi elit. Tekanan KPK, media, dan Dewan Tinggi menggugurkan pencalonan ${puncakTitle} Anda dan mengantarkan ${rivalWinner}.`
     : corruptionDisqualified
-      ? `Akumulasi skandal korupsi (${state.korupsiCount} catatan penyimpangan) membuat Dewan Pertimbangan menggugurkan pencalonan ${puncakTitle} Anda dan memilih ${rivalWinner} karena dukungan politik Anda belum cukup kuat menutupinya.`
+      ? `Catatan audit penyimpangan (${state.korupsiCount} kasus korupsi) membuat Dewan Pertimbangan Tinggi menggugurkan pencalonan ${puncakTitle} Anda dan memilih ${rivalWinner}.`
       : !reachedFourStar
-        ? `Karena hambatan promosi sepanjang dinas (${state.stagnationCount > 0 ? `${state.stagnationCount} evaluasi tertahan` : `indikator kepangkatan belum mencapai Bintang Empat / ${matraMeta.kepalaStafSingkat}`}), karier Anda terhenti ${agePhaseText} pada pangkat ${actualRank}, sementara kursi ${puncakTitle} direbut ${rivalWinner}.`
+        ? `Seperti realitas seleksi ketat karier perwira, tidak semua kandidat menembus pucuk pimpinan (${matraMeta.kepalaStafSingkat} / ${puncakTitle}). Karier Anda berhenti ${agePhaseText} pada pangkat ${actualRank} (${state.stagnationCount} evaluasi tertahan; aspek yang paling tertinggal: ${weaknessSummary}). Kursi ${puncakTitle} direbut ${rivalWinner}.`
         : finalChoiceBlocked
-          ? `Keputusan bermasalah pada sidang penentuan ${puncakTitle} membuat Presiden dan DPR lebih memilih ${rivalWinner}. Anda mengakhiri bursa pimpinan puncak ${agePhaseText} sebagai ${fourStarRank} (Purn.) — ${currentTitleAtRetire}.`
-          : `Dalam persaingan ketat menuju kursi ${puncakTitle} ${agePhaseText}, Presiden dan ${matraMeta.komisiDpr} akhirnya menetapkan ${rivalWinner} sebagai ${puncakTitle} karena indikator merit akhir Anda (rata-rata ≥ 78, INT ≥ 70, TAK ≥ 62) maupun koalisi patronase politik (POL ≥ 70, Kekuatan ≥ 66) belum melampaui ambang penentuan.`;
+          ? `Keputusan bermasalah pada sidang penentuan ${puncakTitle} membuat Presiden dan ${matraMeta.komisiDpr} lebih memilih ${rivalWinner}. Anda mengakhiri bursa pimpinan puncak ${agePhaseText} sebagai ${fourStarRank} (Purn.) — ${currentTitleAtRetire}.`
+          : `Dalam seleksi ultra-ketat menuju kursi ${puncakTitle} ${agePhaseText}, Presiden dan ${matraMeta.komisiDpr} akhirnya menetapkan ${rivalWinner} karena gabungan aspek Anda (${weaknessSummary}) belum melampaui ambang puncak (rata-rata ≥ ${puncakSpec.minAvg}, INT ≥ ${puncakSpec.minInt}, TAK ≥ ${puncakSpec.minTak}, POL ≥ ${puncakSpec.minPol}, Publik ≥ ${puncakSpec.minMasyarakat}).`;
 
   const retireAwards = evaluateEarnedAwards(state.penghargaan ?? [], {
     jalurAwal: state.jalurAwal,
@@ -4287,36 +4351,41 @@ function checkCriticalFailure(
     stats,
     relasi: state.relasi,
     network,
+    korupsiCount: state.korupsiCount,
+    nepotismeCount: state.nepotismeCount,
+    rankIndex: state.rankIndex,
   });
+  const criticalFloor = getRankDifficultyProfile(state.rankIndex).criticalFloor;
 
   let reason = '';
   let preset: ScenePreset = 'RUANG_ATASAN';
   let judul = 'Sidang Penentuan Akhir Dinas';
 
-  if (stats.integritas < 15 && (!hasPoliticalShield || stats.integritas < 5)) {
+  if (
+    stats.integritas < criticalFloor &&
+    (!hasPoliticalShield || stats.integritas < criticalFloor - 6)
+  ) {
     reason =
       activeMatra === 'Polri'
-        ? 'Integritas turun di bawah batas kritis (< 15). Sidang Komisi Kode Etik Profesi (KKEP) Polri menjatuhkan sanksi Pemberhentian Tidak Dengan Hormat (PTDH) akibat pelanggaran berat Tribrata, Catur Prasetya & korupsi.'
-        : 'Integritas turun di bawah batas kritis (< 15). Mahkamah Militer menjatuhkan sanksi Pemberhentian Tidak Dengan Hormat (PTDH) akibat pelanggaran berat Sumpah Prajurit & korupsi.';
+        ? `Integritas turun di bawah batas kritis pangkat Anda (< ${criticalFloor}). Sidang Komisi Kode Etik Profesi (KKEP) Polri menjatuhkan sanksi Pemberhentian Tidak Dengan Hormat (PTDH) akibat pelanggaran berat Tribrata, Catur Prasetya & korupsi.`
+        : `Integritas turun di bawah batas kritis pangkat Anda (< ${criticalFloor}). Mahkamah Militer menjatuhkan sanksi Pemberhentian Tidak Dengan Hormat (PTDH) akibat pelanggaran berat Sumpah Prajurit & korupsi.`;
     judul =
       activeMatra === 'Polri'
         ? 'Sidang Komisi Kode Etik (KKEP) & PTDH Polri'
         : 'Sidang Mahkamah Militer & PTDH';
-  } else if (stats.loyalitas_pasukan < 15) {
+  } else if (stats.loyalitas_pasukan < criticalFloor) {
     reason =
       activeMatra === 'Polri'
-        ? 'Loyalitas kesatuan anjlok di bawah batas kritis (< 15). Jajaran mengalami krisis moral dan pembangkangan terbuka yang berujung pencopotan jabatan.'
-        : 'Loyalitas pasukan anjlok di bawah batas kritis (< 15). Satuan mengalami krisis moral dan pembangkangan terbuka yang berujung pencopotan komando.';
+        ? `Loyalitas kesatuan anjlok di bawah batas kritis (< ${criticalFloor}). Jajaran mengalami krisis moral dan pembangkangan terbuka yang berujung pencopotan jabatan.`
+        : `Loyalitas pasukan anjlok di bawah batas kritis (< ${criticalFloor}). Satuan mengalami krisis moral dan pembangkangan terbuka yang berujung pencopotan komando.`;
     preset = 'DAERAH_KONFLIK';
     judul = 'Krisis Moral & Pencopotan Komando';
-  } else if (stats.kemampuan_taktis < 15) {
-    reason =
-      'Kemampuan taktis merosot di bawah batas kritis (< 15). Kesalahan fatal di medan tugas mengakibatkan kegagalan misi dan penghentian dinas.';
+  } else if (stats.kemampuan_taktis < criticalFloor) {
+    reason = `Kemampuan taktis & strategis merosot di bawah batas kritis (< ${criticalFloor}). Kesalahan fatal di medan tugas mengakibatkan kegagalan misi dan penghentian dinas.`;
     preset = 'DAERAH_KONFLIK';
     judul = 'Evaluasi Kegagalan Operasi';
-  } else if (stats.dukungan_politik < 15) {
-    reason =
-      'Dukungan elit dan pimpinan di bawah batas kritis (< 15). Karier struktural Anda dibekukan dan diparkir pada jabatan non-struktural hingga pensiun dini.';
+  } else if (stats.dukungan_politik < criticalFloor) {
+    reason = `Dukungan elit dan pimpinan di bawah batas kritis (< ${criticalFloor}). Karier struktural Anda dibekukan dan diparkir pada jabatan non-struktural hingga pensiun dini.`;
     judul = 'Pembekuan Jabatan Struktural';
   }
 
@@ -4804,13 +4873,13 @@ export function startCampaign(
 
   const initialStats: StatistikPemain =
     config.jalur_awal === 'TARUNA_AKMIL'
-      ? { integritas: 55, loyalitas_pasukan: 52, kemampuan_taktis: 50, dukungan_politik: 48 }
-      : { integritas: 56, loyalitas_pasukan: 54, kemampuan_taktis: 55, dukungan_politik: 52 };
+      ? { integritas: 52, loyalitas_pasukan: 50, kemampuan_taktis: 48, dukungan_politik: 46 }
+      : { integritas: 54, loyalitas_pasukan: 52, kemampuan_taktis: 52, dukungan_politik: 48 };
 
   const initialRelasi: RelasiKomando =
     config.jalur_awal === 'TARUNA_AKMIL'
-      ? { atasan: 54, sejawat: 55, bawahan: 52 }
-      : { atasan: 55, sejawat: 54, bawahan: 56 };
+      ? { atasan: 50, sejawat: 52, bawahan: 50 }
+      : { atasan: 52, sejawat: 52, bawahan: 52 };
 
   const payload = buildPayloadFromStage({
     matra: activeMatra,
@@ -4989,14 +5058,22 @@ export function resolveDecision(
     decisionLabel: `${matchedChoice.kode}: ${matchedChoice.teks}`,
   };
 
-  const deltas = {
+  const rawDeltas = {
     integritas: outcome.deltas.integritas ?? 0,
     loyalitas_pasukan: outcome.deltas.loyalitas_pasukan ?? 0,
     kemampuan_taktis: outcome.deltas.kemampuan_taktis ?? 0,
     dukungan_politik: outcome.deltas.dukungan_politik ?? 0,
   };
 
-  let relasiDeltas = computeRelasiDeltas({
+  // Higher ranks face tighter positive gains (diminishing returns) and steeper penalties for poor choices
+  const deltas = {
+    integritas: scaleStatDeltaForRank(rawDeltas.integritas, prev.integritas, state.rankIndex),
+    loyalitas_pasukan: scaleStatDeltaForRank(rawDeltas.loyalitas_pasukan, prev.loyalitas_pasukan, state.rankIndex),
+    kemampuan_taktis: scaleStatDeltaForRank(rawDeltas.kemampuan_taktis, prev.kemampuan_taktis, state.rankIndex),
+    dukungan_politik: scaleStatDeltaForRank(rawDeltas.dukungan_politik, prev.dukungan_politik, state.rankIndex),
+  };
+
+  const baseRelasiDeltas = computeRelasiDeltas({
     stageId: currentStage.id,
     deltas,
     explicitRelasi: outcome.relasiDeltas,
@@ -5006,6 +5083,7 @@ export function resolveDecision(
     acceleratesPromotion: Boolean(outcome.acceleratesPromotion),
     addFlag: outcome.addFlag,
   });
+  let relasiDeltas = scaleRelasiDeltasForRank(baseRelasiDeltas, state.rankIndex);
 
   let nextStats: StatistikPemain = {
     integritas: clamp(prev.integritas + deltas.integritas),
@@ -5063,46 +5141,47 @@ export function resolveDecision(
   // Apply historical audit & LHKPN backlash at Audit stages if player accumulated corruption/unexplained wealth
   let auditPenaltyNote = '';
   if (
-    (currentStage.id === 'y7_c3_audit_kodim' || currentStage.id === 'y10_c3_uji_kpk_irjen') &&
-    nextKorupsiCount >= 2
+    (currentStage.id === 'y7_c3_audit_kodim' && nextKorupsiCount >= 2) ||
+    (currentStage.id === 'y10_c3_uji_kpk_irjen' && nextKorupsiCount >= 1)
   ) {
     const hasLhkpnSpike = nextSaldo >= 2_500_000_000;
+    const auditOverrideReq = getPoliticalOverrideRequirements(state.rankIndex);
     const isShieldedPolitically =
-      nextKorupsiCount < 5 &&
-      nextStats.dukungan_politik >= 70 &&
-      clamp(prevRelasi.atasan + relasiDeltas.atasan) >= 50;
+      nextKorupsiCount <= auditOverrideReq.maxKorupsi &&
+      nextStats.dukungan_politik >= auditOverrideReq.minPol &&
+      clamp(prevRelasi.atasan + relasiDeltas.atasan) >= auditOverrideReq.minAtasan;
 
     if (isShieldedPolitically) {
-      const intHit = -4;
-      const loyHit = -4;
+      const intHit = -6;
+      const loyHit = -5;
       nextStats = {
         ...nextStats,
         integritas: clamp(nextStats.integritas + intHit),
         loyalitas_pasukan: clamp(nextStats.loyalitas_pasukan + loyHit),
       };
       relasiDeltas = {
-        atasan: Math.max(-12, relasiDeltas.atasan - 2),
-        sejawat: Math.max(-15, relasiDeltas.sejawat - 3),
-        bawahan: Math.max(-15, relasiDeltas.bawahan - 6),
+        atasan: Math.max(-18, relasiDeltas.atasan - 3),
+        sejawat: Math.max(-18, relasiDeltas.sejawat - 5),
+        bawahan: Math.max(-18, relasiDeltas.bawahan - 7),
       };
-      auditPenaltyNote = ` Tim pemeriksa & PPATK menemukan ${nextKorupsiCount} jejak penyimpangan (${formatRupiah(nextSaldo)}), namun beking elit parlemen dan patron senior meredam sanksi pencopotan sementara kecaman publik & prajurit memuncak (${intHit} INT, ${loyHit} LOY).`;
+      auditPenaltyNote = ` Tim pemeriksa & PPATK menemukan ${nextKorupsiCount} jejak penyimpangan (${formatRupiah(nextSaldo)}); lobi elit meredam pencopotan langsung, namun kecaman internal & publik menekan karier Anda (${intHit} INT, ${loyHit} LOY).`;
     } else {
-      const isSerialAuditHit = nextKorupsiCount >= 5;
-      const intHit = isSerialAuditHit ? -18 : nextKorupsiCount >= 3 || hasLhkpnSpike ? -12 : -7;
-      const loyHit = isSerialAuditHit ? -12 : nextKorupsiCount >= 3 ? -8 : -4;
+      const isSerialAuditHit = nextKorupsiCount >= 3;
+      const intHit = isSerialAuditHit ? -20 : nextKorupsiCount >= 2 || hasLhkpnSpike ? -14 : -9;
+      const loyHit = isSerialAuditHit ? -14 : nextKorupsiCount >= 2 ? -9 : -5;
       nextStats = {
         ...nextStats,
         integritas: clamp(nextStats.integritas + intHit),
         loyalitas_pasukan: clamp(nextStats.loyalitas_pasukan + loyHit),
       };
       relasiDeltas = {
-        atasan: Math.max(-15, relasiDeltas.atasan - (isSerialAuditHit ? 10 : 6)),
-        sejawat: Math.max(-15, relasiDeltas.sejawat - (isSerialAuditHit ? 8 : 4)),
-        bawahan: Math.max(-15, relasiDeltas.bawahan - (isSerialAuditHit ? 10 : 5)),
+        atasan: Math.max(-18, relasiDeltas.atasan - (isSerialAuditHit ? 12 : 7)),
+        sejawat: Math.max(-18, relasiDeltas.sejawat - (isSerialAuditHit ? 10 : 5)),
+        bawahan: Math.max(-18, relasiDeltas.bawahan - (isSerialAuditHit ? 12 : 6)),
       };
       auditPenaltyNote = hasLhkpnSpike
-        ? ` Tim pemeriksa & PPATK menemukan ${nextKorupsiCount} catatan penyimpangan serta lonjakan saldo tabungan tidak wajar (${formatRupiah(nextSaldo)}) dibanding gaji dinas (${intHit} INT, ${loyHit} LOY).`
-        : ` Tim pemeriksa membongkar ${nextKorupsiCount} catatan penyimpangan masa lalu sehingga Integritas & Loyalitas ikut terpangkas (${intHit} INT, ${loyHit} LOY).`;
+        ? ` Tim pemeriksa & PPATK membongkar ${nextKorupsiCount} catatan penyimpangan serta lonjakan harta tidak wajar (${formatRupiah(nextSaldo)}) dibanding gaji dinas (${intHit} INT, ${loyHit} LOY).`
+        : ` Tim pemeriksa membongkar ${nextKorupsiCount} catatan penyimpangan masa lalu sehingga Integritas & Loyalitas terpangkas tajam (${intHit} INT, ${loyHit} LOY).`;
     }
   }
 
